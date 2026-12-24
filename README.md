@@ -10,11 +10,11 @@ AI が書くプロジェクトで共通に使う決まり。**2 つ以上のプ�
 
 ## 検査と整形を使う
 
-コミットの番号で固定して読み込む。上げる時は PR にする。
+コミットの番号で固定して読み込む。上げる時は PR にする。pnpm を使う（npm 12 は git からの読み込みを初めから断る）。
 
 ```sh
-npm install --save-dev "github:kodakamasaru/ai-code-rules#<コミットの番号>" @biomejs/biome
-npx no-comments src scripts --exclude scripts/fixtures
+pnpm add -D "github:kodakamasaru/ai-code-rules#<コミットの番号>" @biomejs/biome
+pnpm exec no-comments src scripts --exclude scripts/fixtures
 ```
 
 `no-comments` の終わり方は 3 つ：緑 0、赤 1、動かなかった 2。見るファイルが無い時や、コードとして読めない時は、緑にせず 2 を返す。
