@@ -3,8 +3,7 @@ import { parseSync } from 'oxc-parser';
 const SOURCE_URLS_ONLY = /^\s*(?:\*?\s*https?:\/\/[\x21-\x7e]+\s*)+$/;
 const CSS_STRING_OR_COMMENT = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\*(?<body>[\s\S]*?)\*\//g;
 
-export const SCRIPT = /\.[cm]?[jt]sx?$/;
-export const STYLE = /\.css$/;
+const STYLE = /\.css$/;
 
 const isHashbang = (text, { start }) => start === 0 && text.startsWith('#!');
 

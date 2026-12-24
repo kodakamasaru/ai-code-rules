@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
 import { ONLY_COMMENTS_REMOVED } from '../src/advice.mjs';
+import { mayHoldComments } from '../src/files.mjs';
 
-const SCRIPT_OR_STYLE = /\.(?:[cm]?[jt]sx?|css)$/;
 const STRING_OR_COMMENT =
   /(?<string>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*|^[ \t]*\*[^\n]*/gm;
 
@@ -29,7 +29,7 @@ function changesOf({ tool_name: tool, tool_input: input }) {
 }
 
 const event = JSON.parse(readFileSync(0, 'utf8'));
-if (SCRIPT_OR_STYLE.test(event.tool_input.file_path) && changesOf(event).some(onlyDropsComments)) {
+if (mayHoldComments(event.tool_input.file_path) && changesOf(event).some(onlyDropsComments)) {
   const hookSpecificOutput = { hookEventName: 'PreToolUse', additionalContext: ONLY_COMMENTS_REMOVED };
   console.log(JSON.stringify({ hookSpecificOutput }));
 }
