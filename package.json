@@ -6,7 +6,8 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "no-comments": "cli/no-comments.mjs"
+    "no-comments": "cli/no-comments.mjs",
+    "check-title": "cli/check-title.mjs"
   },
   "exports": {
     "./biome": "./biome.json",
