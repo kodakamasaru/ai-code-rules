@@ -9,7 +9,7 @@ const STRING_OR_COMMENT =
 function split(text) {
   let comments = 0;
   const code = text.replace(STRING_OR_COMMENT, (match, string) => {
-    
+    if (string !== undefined) return match;
     comments += 1;
     return '';
   });
