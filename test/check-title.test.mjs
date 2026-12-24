@@ -37,6 +37,8 @@ const CHANGES = [
   ['docs: 説明を直す', ['README.md', 'src/a.ts'], 1],
   ['test: 例を足す', ['test/a.test.ts', 'cases/bad/例.yaml'], 0],
   ['test: 例を足す', ['test/a.test.ts', 'src/a.ts'], 1],
+  ['test: 画面の記録を足す', ['test/e2e/a.test.ts', 'test/e2e/records/画面.md'], 0],
+  ['docs: 説明を直す', ['test/e2e/records/画面.md'], 1],
   ['refactor: 分ける', ['src/a.ts', 'README.md'], 0],
   ['refactor: 分ける', ['src/a.ts', 'src/a.test.ts'], 1],
   ['feat: 足す', ['src/a.ts', 'test/a.test.ts', 'README.md'], 0],

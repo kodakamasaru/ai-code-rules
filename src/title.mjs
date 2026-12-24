@@ -1,4 +1,4 @@
-const KINDS = { 文書: /\.md$|^docs\//, 試験: /\.test\.[cm]?[jt]sx?$|^(?:test|cases)\// };
+const KINDS = { 試験: /\.test\.[cm]?[jt]sx?$|^(?:test|cases)\//, 文書: /\.md$|^docs\// };
 const OTHER = 'そのほか';
 const ANYTHING = [...Object.keys(KINDS), OTHER];
 
