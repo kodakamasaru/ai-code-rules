@@ -31,6 +31,7 @@ const BANNED = [
   ['検査を黙らせる印', 'a.ts', '// @ts-expect-error\nconst a: string = 1;\n', 1],
   ['URL のあとに言い訳', 'a.ts', '// https://example.com のせいで仕方なく\n', 1],
   ['URL に続けて書いた言い訳', 'a.ts', '// https://example.com/仕方なく\n', 1],
+  ['実行の印に見せた言い訳', 'a.mjs', '#! 時間が無いので今はこの形\nexport const a = 1;\n', 1],
   ['CSS のコメント', 'a.css', 'a {\n  /* 余白 */\n  margin: 0;\n}\n', 2],
 ];
 

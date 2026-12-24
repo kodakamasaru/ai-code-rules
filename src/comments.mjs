@@ -5,7 +5,8 @@ const CSS_STRING_OR_COMMENT = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\
 
 const STYLE = /\.css$/;
 
-const isHashbang = (text, { start }) => start === 0 && text.startsWith('#!');
+const RUN_WITH_NODE = /^#!\/usr\/bin\/env node\r?\n/;
+const isHashbang = (text, { start }) => start === 0 && RUN_WITH_NODE.test(text);
 
 function scriptComments(path, text) {
   const { comments, errors } = parseSync(path, text);
