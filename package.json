@@ -1,0 +1,33 @@
+{
+  "name": "ai-code-rules",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lint, formatting and Claude Code hooks shared by my AI-written projects",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "no-comments": "cli/no-comments.mjs"
+  },
+  "exports": {
+    "./biome": "./biome.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cli",
+    "src",
+    "biome.json"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "biome ci . && node cli/no-comments.mjs cli src hooks test",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "oxc-parser": "^0.163.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11"
+  }
+}
