@@ -21,7 +21,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "biome ci . && node cli/no-comments.mjs cli src hooks test",
+    "check": "biome ci . && node cli/no-comments.mjs .",
     "test": "node --test"
   },
   "dependencies": {

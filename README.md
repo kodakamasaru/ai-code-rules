@@ -14,8 +14,10 @@ AI が書くプロジェクトで共通に使う決まり。**2 つ以上のプ�
 
 ```sh
 pnpm add -D "github:kodakamasaru/ai-code-rules#<コミットの番号>" @biomejs/biome
-pnpm exec no-comments src scripts --exclude scripts/fixtures
+pnpm exec no-comments . --exclude test/fixtures
 ```
+
+場所は `.` にして、見ない所だけを `--exclude` で書く。見る所を並べると、新しいフォルダを足し忘れても緑になる。
 
 `no-comments` の終わり方は 3 つ：緑 0、赤 1、動かなかった 2。見るファイルが無い時や、コードとして読めない時は、緑にせず 2 を返す。
 

@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const [{ hooks }] = JSON.parse(readFileSync(join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks.PreToolUse;
+const [{ matcher, hooks }, ...others] = JSON.parse(readFileSync(join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks
+  .PreToolUse;
 const REGISTERED_ARGS = hooks[0].args.map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', ROOT));
 
 function asks(tool_name, tool_input) {
@@ -30,6 +31,12 @@ const EDITS = [
   ['コメントを消して実装も直す', '// 番号を振る\nconst id = 1;\n', 'const numbered = 1;\n', false],
   ['コメントに触れない', 'const a = 1;\n', 'const a = 2;\n', false],
   ['文字列の中の //', "const a = 'https://example.com';\n", "const a = 'https://example.org';\n", false],
+  [
+    'コメントを消して、文字列の中の URL も直す',
+    "// 出典\nconst a = 'https://example.com';\n",
+    "const a = 'https://example.org';\n",
+    false,
+  ],
   ['コメントを足す', 'const a = 1;\n', '// x\nconst a = 1;\n', false],
 ];
 
@@ -39,6 +46,25 @@ for (const [name, old_string, new_string, expected] of EDITS) {
     assert.equal(asks('MultiEdit', { file_path: '/repo/a.ts', edits: [{ old_string, new_string }] }), expected);
   });
 }
+
+test('設定に書いた道具は、どれも本当に見ている', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ai-code-rules-'));
+  try {
+    const file_path = join(dir, 'a.ts');
+    const [old_string, new_string] = ['// 番号を振る\nconst id = 1;\n', 'const id = 1;\n'];
+    writeFileSync(file_path, old_string);
+    const inputs = {
+      Edit: { file_path, old_string, new_string },
+      MultiEdit: { file_path, edits: [{ old_string, new_string }] },
+      Write: { file_path, content: new_string },
+    };
+    assert.deepEqual(others, []);
+    assert.deepEqual(matcher.split('|').toSorted(), Object.keys(inputs).toSorted());
+    for (const [tool, input] of Object.entries(inputs)) assert.equal(asks(tool, input), true, tool);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('コードでないファイルには何も言わない', () => {
   assert.equal(asks('Edit', { file_path: '/repo/README.md', old_string: '// x\n', new_string: '' }), false);
