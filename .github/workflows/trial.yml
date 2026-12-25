@@ -1,0 +1,8 @@
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  rules:
+    uses: kodakamasaru/ai-code-rules/.github/workflows/rules.yml@e2c6d1bb030a70ac98fec77b3a6e08bca1ffa0b8
