@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -14,7 +14,10 @@ const REGISTERED_ARGS = hooks[0].args.map((arg) => arg.replace('${CLAUDE_PLUGIN_
 function check(name) {
   const cwd = mkdtempSync(join(tmpdir(), 'ai-code-rules-'));
   try {
-    if (name) writeFileSync(join(cwd, name), '# x\n');
+    if (name) {
+      mkdirSync(dirname(join(cwd, name)), { recursive: true });
+      writeFileSync(join(cwd, name), '# x\n');
+    }
     return spawnSync(process.execPath, [join(ROOT, 'instructions/no-instructions.mjs')], { cwd, encoding: 'utf8' });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -28,7 +31,7 @@ function askedAfter(file_path) {
   return stdout ? JSON.parse(stdout) : null;
 }
 
-for (const name of ['AGENTS.md', 'agents.md', 'CLAUDE.md', 'CLAUDE.local.md']) {
+for (const name of ['AGENTS.md', 'agents.md', 'CLAUDE.md', 'CLAUDE.local.md', '.claude/rules/a/b.md']) {
   test(`赤にして、1 文ずつ分けさせる：${name}`, () => {
     const { status, stderr } = check(name);
     assert.equal(status, 1, stderr);
@@ -52,6 +55,11 @@ test('名前が似ているだけの物や、ほかの文書には何も言わ�
   for (const path of ['/repo/my-agents.md', '/repo/agents.mjs', '/repo/docs/design.md', '/agents.md/a.ts'])
     assert.equal(askedAfter(path), null, path);
   assert.equal(check('my-agents.md').status, 0);
+  assert.equal(check('.claude/skills/a/SKILL.md').status, 0);
+});
+
+test('プロジェクトの外の、個人の設定には何も言わない', () => {
+  assert.equal(askedAfter(join(homedir(), '.claude', 'CLAUDE.md')), null);
 });
 
 test('見るファイルが無ければ、動かなかったと言う', () => {
