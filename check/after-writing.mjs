@@ -4,8 +4,10 @@ import { readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { problemsIn } from './check.mjs';
 
+const LATE_START_MS = 10_000;
+
 const { cwd, tool_input: input, duration_ms: took = 0 } = JSON.parse(readFileSync(0, 'utf8'));
-const startedAt = Date.now() - took - 1000;
+const startedAt = Date.now() - took - LATE_START_MS;
 const git = (folder, ...args) => spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8' });
 
 const isNew = (path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs >= startedAt;

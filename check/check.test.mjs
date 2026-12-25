@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -43,7 +43,9 @@ const run = (script, options) =>
   spawnSync(process.execPath, [join(import.meta.dirname, script)], { encoding: 'utf8', ...options });
 
 function afterWriting(cwd, tool_input) {
-  const { status, stdout, stderr } = run('after-writing.mjs', { input: JSON.stringify({ cwd, tool_input }) });
+  const { status, stdout, stderr } = run('after-writing.mjs', {
+    input: JSON.stringify({ cwd, tool_input, duration_ms: 60_000 }),
+  });
   assert.equal(status, 0, stderr);
   return stdout;
 }
@@ -58,6 +60,15 @@ for (const { file, text, ci, asked } of CASES) {
     });
   });
 }
+
+test('この操作の前からあったファイルは、もう一度見直させない', () => {
+  inProject('ai-code-rules', ({ cwd, write }) => {
+    write('AGENTS.md', '必ず試験を流す');
+    const before = new Date(Date.now() - 3_600_000);
+    utimesSync(join(cwd, 'AGENTS.md'), before, before);
+    assert.equal(afterWriting(cwd, { command: '別の事をした' }), '');
+  });
+});
 
 test('決まりを使っていないプロジェクトでは黙る', () => {
   inProject('something-else', ({ cwd, write }) => {
