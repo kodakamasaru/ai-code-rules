@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { argv } from 'node:process';
+import { arch, argv, platform } from 'node:process';
 import { RULES } from './rules.mjs';
 
-const { resolveBinaryPath } = createRequire(import.meta.url)('@ast-grep/cli/postinstall.js');
+const PROGRAMS = {
+  win32: `@ast-grep/cli-win32-${arch}-msvc/ast-grep.exe`,
+  linux: `@ast-grep/cli-linux-${arch}-gnu/ast-grep`,
+  darwin: `@ast-grep/cli-darwin-${arch}/ast-grep`,
+};
+const program = createRequire(import.meta.url).resolve(PROGRAMS[platform]);
 const inlineRules = RULES.flatMap(({ languages, ...rule }) =>
   languages.map((language) => JSON.stringify({ ...rule, language })),
 ).join('\n---\n');
@@ -12,7 +17,7 @@ const inlineRules = RULES.flatMap(({ languages, ...rule }) =>
 export function problemsIn(args) {
   const everywhere = ['--no-ignore', 'hidden', '--globs', '!.git'];
   const scan = ['scan', '--json=compact', '--inline-rules', inlineRules, ...everywhere, ...args];
-  const { status, stdout, stderr } = spawnSync(resolveBinaryPath(), scan, { encoding: 'utf8', maxBuffer: 2 ** 30 });
+  const { status, stdout, stderr } = spawnSync(program, scan, { encoding: 'utf8', maxBuffer: 2 ** 30 });
   if (!stdout) throw new Error(`ast-grep が動かなかった（${status}）: ${stderr}`);
   const found = JSON.parse(stdout);
   return RULES.map(({ id, message }) => {
