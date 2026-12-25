@@ -1,5 +1,5 @@
 {
   "name": "ai-code-rules",
-  "description": "コメントを消しただけの編集に問い返し、調べた跡と効いている決まりの無い頼み文で担当を出すのを止める",
+  "description": "コメント・AI への頼み事・README を書いた時に見直しを促し、調べた跡と効いている決まりの無い頼み文で担当を出すのを止める",
   "author": { "name": "kodakamasaru" }
 }
