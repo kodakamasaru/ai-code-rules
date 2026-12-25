@@ -10,6 +10,7 @@ const { AN_HOUR_AGO, EXIT, inFolder, inProject, PLUGIN } = trial;
 const SAMPLE = `export const written = [
   { severity: 'error', find: { kind: 'comment' }, message: '赤にする見本' },
   { severity: 'warning', files: /(AGENTS|README)\\.md$/, message: '見直させる見本' },
+  { severity: 'error', folder: (names) => names.includes('one') && names.includes('two'), message: 'フォルダの見本' },
 ];
 export const edited = [{ find: (before, after) => before.text() !== after.text(), message: '問い返す見本' }];`;
 
@@ -62,6 +63,23 @@ test('名前に [ ] のあるファイルを書いた時、似た名前の別の
     write('app/i.ts', EXCUSE);
     write('app/[id].ts', 'const a = 1;');
     assert.equal(afterWriting(cwd, { file_path: join(cwd, 'app/[id].ts') }), false);
+  });
+});
+
+test('フォルダの決まりには、今そこに並んでいる物だけを渡す', () => {
+  inProject(({ cwd, write, commit }) => {
+    const crowded = () => [ci(cwd) === EXIT.red, afterWriting(cwd, { file_path: join(cwd, 'a/b/one') })];
+    write('a/b/one', '');
+    write('a/two', '');
+    assert.deepEqual(crowded(), [false, false]);
+    write('a/b/two', '');
+    assert.deepEqual(crowded(), [true, true]);
+    commit();
+    rmSync(join(cwd, 'a/b/two'));
+    assert.deepEqual(crowded(), [false, false]);
+    write('a/b/two', '');
+    write('a/b/.gitattributes', 'two linguist-generated');
+    assert.deepEqual(crowded(), [false, false]);
   });
 });
 

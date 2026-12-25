@@ -1,7 +1,7 @@
 import { isUtf8 } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
 import { Lang, parse, type Rule } from '@ast-grep/napi';
 import { EDITED, WRITTEN, type Written } from './rules.ts';
 
@@ -41,7 +41,8 @@ export function lookAtEdit(file: string, ...texts: [before: string, after: strin
     .join('\n\n');
 }
 
-const appliesTo = ({ files }: Written, file: string) => (files ? files.test(file) : languageOf(file) !== undefined);
+const appliesTo = (rule: Written, file: string) =>
+  !rule.folder && (rule.files ? rule.files.test(file) : languageOf(file) !== undefined);
 
 const placesIn = (root: string, file: string, find?: Rule) =>
   find
@@ -50,10 +51,23 @@ const placesIn = (root: string, file: string, find?: Rule) =>
         .map((node) => `${file}:${node.range().start.line + 1}`)
     : [file];
 
+function foldersAround(root: string, files: string[]) {
+  const folders = new Set(files.map((file) => dirname(file)));
+  const siblings = filesIn(root, '--exclude-standard', '--', ':/').filter(
+    (file) => folders.has(dirname(file)) && existsSync(join(root, file)),
+  );
+  return Map.groupBy(siblings, (file) => dirname(file));
+}
+
 export function look(root: string, files: string[], rules = WRITTEN) {
   const seen = files.filter((file) => rules.some((rule) => appliesTo(rule, file)));
+  const folders = foldersAround(root, files);
+  const placesOf = (rule: Written) =>
+    rule.folder
+      ? [...folders].filter(([, inside]) => rule.folder(inside.map((file) => basename(file)))).map(([at]) => `${at}/`)
+      : seen.filter((file) => appliesTo(rule, file)).flatMap((file) => placesIn(root, file, rule.find));
   const problems = rules.flatMap((rule) => {
-    const places = seen.filter((file) => appliesTo(rule, file)).flatMap((file) => placesIn(root, file, rule.find));
+    const places = placesOf(rule);
     return places.length ? `${places.join('\n')}\n${rule.message}` : [];
   });
   return { seen: seen.length, problems: problems.join('\n\n') };
