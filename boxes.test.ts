@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { test } from 'node:test';
+import { git, names } from './check/look.ts';
 import type { RuleFile } from './check/rules.ts';
 
 test('コードはフォルダの中にあり、同じフォルダに試験もある', () => {
-  const files = globSync('{,.*/**/}**/*.?(c|m)[jt]s?(x)', {
-    cwd: import.meta.dirname,
-    exclude: ['node_modules/**', '.git/**'],
-  });
+  const files = names(git(import.meta.dirname, 'ls-files', '-coz', '--exclude-standard')).filter(
+    (file) => /\.[cm]?[jt]sx?$/i.test(file) && existsSync(join(import.meta.dirname, file)),
+  );
   const isTest = (file: string) => /\.test\.\w+$/.test(file);
   const tested = new Set(files.filter(isTest).map(dirname));
   const code = files.filter((file) => !isTest(file));
