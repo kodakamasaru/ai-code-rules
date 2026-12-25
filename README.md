@@ -84,10 +84,4 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
 
 `npm run check` と `npm test` が緑であること。
 
-フォルダは決まりごとに分け、コードと試験を同じ所に置く。決まりを足す時は、止まる例と通る例の試験をそばに置く。
-
-- `comments/` コメントの決まり（`no-comments` と、問い返すフック）
-- `title/` PR の題名の決まり
-- `asking/` 担当を出す時の決まり
-- `hooks/` プラグインとして入れた時の、フックの登録だけ
-- `biome.json` 整形の設定
+フォルダは決まりごとに分け、コード・試験・短い説明（`AGENTS.md`）を同じ所に置く。決まりを足す時は、止まる例と通る例の試験をそばに置く。`hooks/` は、プラグインとして入れた時のフックの登録だけ。
