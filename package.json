@@ -19,7 +19,6 @@
     "hooks",
     "title",
     "!**/*.test.mjs",
-    "!**/AGENTS.md",
     "biome.json"
   ],
   "engines": {

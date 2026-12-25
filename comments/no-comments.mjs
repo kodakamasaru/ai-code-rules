@@ -14,8 +14,9 @@ function bannedPlaces() {
     options: { exclude: { type: 'string', multiple: true, default: [] } },
   });
   const excluded = new Set(values.exclude.map((path) => resolve(path)));
-  const files = positionals.flatMap((path) => filesUnder(path, excluded)).filter(mayHoldComments);
-  if (!files.length) throw new Error('見るファイルが無い。使い方: no-comments <場所>... [--exclude <場所>]');
+  const places = positionals.length ? positionals : ['.'];
+  const files = places.flatMap((path) => filesUnder(path, excluded)).filter(mayHoldComments);
+  if (!files.length) throw new Error('見るファイルが無い。使い方: no-comments [<場所>...] [--exclude <場所>]');
   return files.flatMap((path) =>
     bannedCommentLines(path, readFileSync(path, 'utf8')).map((line) => `${path.replaceAll('\\', '/')}:${line}`),
   );

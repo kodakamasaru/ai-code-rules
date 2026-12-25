@@ -65,9 +65,14 @@ test('除いた場所と node_modules は見ない', () => {
   assert.equal(run(files).status, 1);
 });
 
+test('場所を書かなければ、全部を見る', () => {
+  const files = { 'a.ts': 'export {};\n', '新しいフォルダ/b.ts': '// x\n' };
+  assert.equal(run(files, []).status, 1);
+  assert.equal(run(files, ['--exclude', '新しいフォルダ']).status, 0);
+});
+
 const COULD_NOT_RUN = [
   ['見るファイルが無い', { 'a.md': '# x\n' }, ['.']],
-  ['場所を渡していない', { 'a.ts': 'export {};\n' }, []],
   ['場所の名前が違う', { 'a.ts': 'export {};\n' }, ['srcc']],
   ['コードとして読めない', { 'a.ts': 'const = ;\n' }, ['.']],
 ];
