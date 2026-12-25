@@ -6,13 +6,15 @@
     "node": "26"
   },
   "scripts": {
-    "check": "biome ci . && node check/check.mjs",
+    "check": "biome ci . && tsc && node check/check.ts",
     "test": "node --test"
   },
   "dependencies": {
     "@ast-grep/napi": "0.51.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11"
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3"
   }
 }

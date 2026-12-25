@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { asksBeforeWriting, inProject, tryCases } from '../../check/trial.mjs';
+import { asksBeforeWriting, inProject, tryCases } from '../../check/trial.ts';
 
 const EXCUSE = '// 時間が無いので仮\nconst a = 1;';
 tryCases([
@@ -21,13 +21,14 @@ tryCases([
 ]);
 
 const COMMENTED = '// 番号を振る\nconst id = 1;\n/*\n * 続き\n */\nconst a = "// 文字";';
-for (const [name, old_string, new_string, asked] of [
+const EDITS: [string, string, string, boolean][] = [
   ['1 行のコメントを消すだけなら、問い返す', '// 番号を振る\n', '', true],
   ['複数行のコメントの一部を消すだけなら、問い返す', ' * 続き\n', '', true],
   ['コメントを消して実装も直したら、黙る', '// 番号を振る\nconst id', 'const numbered', false],
   ['コメントを出典の URL に替えたら、黙る', '// 番号を振る', '// https://a.example', false],
   ['文字列の中の // を消したら、黙る', '// 文字', '', false],
-]) {
+];
+for (const [name, old_string, new_string, asked] of EDITS) {
   test(name, () => {
     inProject(({ cwd, write }) => {
       write('a.ts', COMMENTED.replaceAll('\n', '\r\n'));

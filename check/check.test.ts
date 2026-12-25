@@ -3,8 +3,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
-import * as trial from './trial.mjs';
+import * as trial from './trial.ts';
 
+type Project = trial.Project;
 const { AN_HOUR_AGO, EXIT, inFolder, inProject, PLUGIN } = trial;
 const SAMPLE = `export const written = [
   { severity: 'error', find: { kind: 'comment' }, message: '赤にする見本' },
@@ -12,18 +13,19 @@ const SAMPLE = `export const written = [
 ];
 export const edited = [{ find: (before, after) => before.text() !== after.text(), message: '問い返す見本' }];`;
 
-function copyWithSampleRule(copy) {
+function copyWithSampleRule(copy: string) {
   for (const part of ['check', 'package.json', 'package-lock.json', 'node_modules/@ast-grep'])
     cpSync(join(PLUGIN, part), join(copy, part), { recursive: true });
   mkdirSync(join(copy, 'rules/sample'), { recursive: true });
-  writeFileSync(join(copy, 'rules/sample/rule.mjs'), SAMPLE);
+  writeFileSync(join(copy, 'rules/sample/rule.ts'), SAMPLE);
 }
 
 const SAMPLED = mkdtempSync(join(tmpdir(), 'ai-code-rules-'));
 copyWithSampleRule(SAMPLED);
 after(() => rmSync(SAMPLED, { recursive: true }));
-const ci = (cwd) => trial.ci(cwd, SAMPLED);
-const afterWriting = (cwd, tool_input, plugin = SAMPLED) => trial.afterWriting(cwd, tool_input, plugin);
+const ci = (cwd: string) => trial.ci(cwd, SAMPLED);
+const afterWriting = (cwd: string, tool_input: Record<string, string>, plugin = SAMPLED) =>
+  trial.afterWriting(cwd, tool_input, plugin);
 
 const EXCUSE = '// 時間が無いので仮\nconst a = 1;';
 
@@ -47,7 +49,7 @@ test('編集の前と後を決まりに渡し、問い返す', () => {
   inProject(({ cwd, write }) => {
     write('a.ts', 'const a = 1;');
     write('a.md', 'const a = 1;');
-    const asks = (file, new_string) =>
+    const asks = (file: string, new_string: string) =>
       trial.asksBeforeWriting({ file_path: join(cwd, file), old_string: '1', new_string }, SAMPLED);
     assert.equal(asks('a.ts', '2'), true);
     assert.equal(asks('a.ts', '1'), false);
@@ -87,11 +89,12 @@ test('見る物が無い・git の外・読めないファイルは、緑でも�
   });
 });
 
-for (const [name, finish] of [
+const FINISHES: [string, (project: Project) => void][] = [
   ['git add まで済ませても', ({ git }) => git('add', '.')],
   ['コミットまで済ませても', ({ commit }) => commit()],
   ['子のフォルダから親の物を直しても', () => {}],
-]) {
+];
+for (const [name, finish] of FINISHES) {
   test(`シェルで書いて、${name}見直させる`, () => {
     inProject((project) => {
       project.write('AGENTS.md', '必ず試験を流す');
@@ -143,19 +146,20 @@ test('git が動かない時は、黙らずに「動かなかった」と伝え�
   });
 });
 
-function withCopy(look) {
+function withCopy(look: (copy: string) => void) {
   inFolder(({ cwd: copy }) => {
     copyWithSampleRule(copy);
     look(copy);
   });
 }
 
-const napi = (copy, file = '') => join(copy, 'node_modules/@ast-grep/napi', file);
-for (const [name, cut] of [
+const napi = (copy: string, file = '') => join(copy, 'node_modules/@ast-grep/napi', file);
+const CUTS: [string, (copy: string) => void][] = [
   ['空のフォルダだけの', (copy) => rmSync(dirname(napi(copy)), { recursive: true })],
   ['途中までしか入っていない', (copy) => rmSync(napi(copy, 'index.js'))],
   ['書きかけの', (copy) => writeFileSync(napi(copy, 'index.js'), 'const a = {')],
-]) {
+];
+for (const [name, cut] of CUTS) {
   test(`部品が${name}写しは、使う時に自分で直る`, () => {
     inProject(({ cwd, write }) => {
       withCopy((copy) => {

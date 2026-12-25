@@ -4,14 +4,18 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { promisify } from 'node:util';
 
 const action = readFileSync(new URL('./action.yml', import.meta.url), 'utf8');
-const [, headerPattern] = action.match(/headerPattern: '(.+)'/);
-const [, types] = action.match(/types: \|\n((?: {10}\w+\n)+)/);
-const compareWithFiles = action.split('run: |\n').at(-1);
+function inAction(pattern: RegExp) {
+  const found = action.match(pattern)?.[1];
+  assert.ok(found, `action.yml に ${pattern} が無い`);
+  return found;
+}
+const headerPattern = inAction(/headerPattern: '(.+)'/);
+const types = inAction(/types: \|\n((?: {10}\w+\n)+)/);
+const compareWithFiles = inAction(/run: \|\n([^]+)$/);
 
-const CASES = [
+const CASES: [title: string, files: string[] | undefined, result: 'green' | 'red' | 'stopped'][] = [
   ['feat: コメント禁止の検査を足す', ['src/a.ts'], 'green'],
   ['fix(hooks): 綴り違いを止める', ['src/a.ts'], 'green'],
   ['feat!: 設定の形を変える', ['src/a.ts'], 'green'],
@@ -38,29 +42,31 @@ const CASES = [
   ['feat: ファイルの一覧を読めない', undefined, 'stopped'],
 ];
 
-async function compare(type, files) {
+async function compare(type: string, files?: string[]) {
   const github = createServer((_, response) => {
     response.writeHead(files ? 200 : 500, { 'content-type': 'application/json' });
-    const asGitHub = (file) => file.match(/^(?<filename>[^（]+)(?:（前は (?<previous_filename>.+)）)?$/).groups;
+    const asGitHub = (file: string) =>
+      file.match(/^(?<filename>[^（]+)(?:（前は (?<previous_filename>.+)）)?$/)?.groups;
     response.end(JSON.stringify(files?.map(asGitHub) ?? {}));
   }).listen(0, '127.0.0.1');
   await once(github, 'listening');
-  const FILES = `http://127.0.0.1:${github.address().port}/files`;
+  const address = github.address();
+  assert.ok(address && typeof address === 'object');
+  const FILES = `http://127.0.0.1:${address.port}/files`;
   const env = { ...process.env, GH_TOKEN: 'a', TYPE: type, FILES, COMPARE: compareWithFiles };
-  try {
-    await promisify(execFile)('bash', ['-e', '-c', 'eval "$COMPARE"'], { env });
-    return 'green';
-  } catch (error) {
-    console.error(error.stderr);
-    return error.stdout.startsWith('::error::') ? 'red' : 'stopped';
-  } finally {
-    github.close();
-  }
+  return new Promise((resolve) => {
+    execFile('bash', ['-e', '-c', 'eval "$COMPARE"'], { env }, (error, stdout, stderr) => {
+      github.close();
+      if (!error) return resolve('green');
+      console.error(stderr);
+      resolve(stdout.startsWith('::error::') ? 'red' : 'stopped');
+    });
+  });
 }
 
 for (const [title, files, result] of CASES) {
   test(`${title.slice(0, 30) || '（空の題名）'} で ${files?.join('・')} は ${result}`, async () => {
     const type = title.match(headerPattern)?.[1];
-    assert.equal(types.split(/\s+/).includes(type) ? await compare(type, files) : 'red', result);
+    assert.equal(type && types.split(/\s+/).includes(type) ? await compare(type, files) : 'red', result);
   });
 }

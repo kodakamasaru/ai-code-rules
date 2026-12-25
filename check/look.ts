@@ -2,10 +2,10 @@ import { isUtf8 } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import { Lang, parse } from '@ast-grep/napi';
-import { EDITED, WRITTEN } from './rules.mjs';
+import { Lang, parse, type Rule } from '@ast-grep/napi';
+import { EDITED, WRITTEN, type Written } from './rules.ts';
 
-const LANGUAGES = {
+const LANGUAGES: Record<string, string[]> = {
   [Lang.JavaScript]: ['.js', '.cjs', '.mjs', '.jsx'],
   [Lang.TypeScript]: ['.ts', '.cts', '.mts'],
   [Lang.Tsx]: ['.tsx'],
@@ -13,24 +13,26 @@ const LANGUAGES = {
 };
 const GENERATED = ':(top,exclude,attr:linguist-generated)';
 
-export const git = (folder, ...args) =>
+export const git = (folder: string, ...args: string[]) =>
   execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', stdio: 'pipe', maxBuffer: 2 ** 30 });
-export const names = (output) => output.split('\0').filter(Boolean);
-export const rootOf = (folder) => git(folder, 'rev-parse', '--show-toplevel').trimEnd();
-export const filesIn = (folder, ...which) => [
+export const names = (output: string) => output.split('\0').filter(Boolean);
+export const rootOf = (folder: string) => git(folder, 'rev-parse', '--show-toplevel').trimEnd();
+export const filesIn = (folder: string, ...which: string[]) => [
   ...new Set(names(git(folder, 'ls-files', '-coz', '--full-name', ...which, GENERATED))),
 ];
 
-const languageOf = (file) =>
+const languageOf = (file: string) =>
   Object.keys(LANGUAGES).find((name) => LANGUAGES[name].includes(extname(file).toLowerCase()));
 
-function sourceOf(root, file) {
+function sourceOf(root: string, file: string) {
+  const language = languageOf(file);
+  if (!language) throw new Error(`${file} を読む道具が無い`);
   const bytes = readFileSync(join(root, file));
   if (!isUtf8(bytes) || bytes.includes(0)) throw new Error(`${file} を UTF-8 の文章として読めない`);
-  return parse(languageOf(file), bytes.toString()).root();
+  return parse(language, bytes.toString()).root();
 }
 
-export function lookAtEdit(file, ...texts) {
+export function lookAtEdit(file: string, ...texts: [before: string, after: string]) {
   const language = languageOf(file);
   if (!language) return '';
   const [before, after] = texts.map((text) => parse(language, text).root());
@@ -39,16 +41,16 @@ export function lookAtEdit(file, ...texts) {
     .join('\n\n');
 }
 
-const appliesTo = ({ files }, file) => (files ? files.test(file) : languageOf(file) !== undefined);
+const appliesTo = ({ files }: Written, file: string) => (files ? files.test(file) : languageOf(file) !== undefined);
 
-const placesIn = (root, file, find) =>
+const placesIn = (root: string, file: string, find?: Rule) =>
   find
     ? sourceOf(root, file)
         .findAll({ rule: find })
         .map((node) => `${file}:${node.range().start.line + 1}`)
     : [file];
 
-export function look(root, files, rules = WRITTEN) {
+export function look(root: string, files: string[], rules = WRITTEN) {
   const seen = files.filter((file) => rules.some((rule) => appliesTo(rule, file)));
   const problems = rules.flatMap((rule) => {
     const places = seen.filter((file) => appliesTo(rule, file)).flatMap((file) => placesIn(root, file, rule.find));

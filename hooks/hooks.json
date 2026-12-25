@@ -17,7 +17,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/check/before-writing.mjs"]
+            "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/check/before-writing.ts"]
           }
         ]
       },
@@ -39,7 +39,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/check/after-writing.mjs"]
+            "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/check/after-writing.ts"]
           }
         ]
       }

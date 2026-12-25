@@ -1,4 +1,4 @@
-import { tryCases } from '../../check/trial.mjs';
+import { tryCases } from '../../check/trial.ts';
 
 tryCases([
   { file: 'AGENTS.md', text: '必ず試験を流す', ci: 'green', asked: true },
