@@ -11,18 +11,13 @@ const INSTRUCTIONS = `AI や人が読む文書を書いた。文章の決まり�
 
 export const RULES = [
   {
-    id: 'no-comments',
     severity: 'error',
-    languages: ['JavaScript', 'TypeScript', 'Tsx', 'Css'],
-    rule: { kind: 'comment', not: { regex: String.raw`^(//|/\*+)(\s|\*)*(https?://[!-~]+(\s|\*)*)+/?$` } },
+    find: { kind: 'comment', not: { regex: String.raw`^(//|/\*+)(\s|\*)*(https?://[!-~]+(\s|\*)*)+/?$` } },
     message: COMMENT,
   },
   {
-    id: 'sort-instructions',
     severity: 'warning',
-    languages: ['Markdown'],
-    files: ['**/{AGENTS,CLAUDE,CLAUDE.local,README}.md', '**/.claude/rules/**/*.md'],
-    rule: { kind: 'document' },
+    files: /(^|\/)((AGENTS|CLAUDE|CLAUDE\.local|README)\.md|\.claude\/rules\/.*\.md)$/,
     message: INSTRUCTIONS,
   },
 ];
