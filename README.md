@@ -2,14 +2,14 @@
 
 AI が書くプロジェクトで共通に使う決まり。Claude Code のプラグイン 1 つと、GitHub の検査 1 つでできている。公開しているのは、公開の iacview の CI から読むため。
 
-| 困り事                                  | 効かせる物                                                                                                                                         | 強さ                 | 効く所             |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------ |
-| 言い訳のコメント                        | [表](check/rules.mjs)の `error` の行（[ast-grep](https://ast-grep.github.io/)）。JavaScript・TypeScript・CSS を見る                                | CI で赤              | 検査を入れた所だけ |
-| コメントを消しただけの編集              | [書く直前のフック](check/before-writing.mjs)                                                                                                       | 問い返す（止めない） | 検査を入れた所だけ |
-| 文章だけの決まり                        | [表](check/rules.mjs)の `warning` の行                                                                                                             | 書いた直後に見直し   | 検査を入れた所だけ |
-| PR の題名の形と、種類に合わないファイル | [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request) と、[変えたファイルとの照らし](.github/workflows/rules.yml) | CI で赤              | 検査を入れた所だけ |
-| 調べずに別の AI にコードを書かせる      | [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                                                        | 頼む前に差し戻し     | 全部               |
-| 日本語で返す・返事のたびの通知          | 言葉を受け取るたびに 1 行足すフック                                                                                                                | 毎回伝える           | 全部               |
+| 困り事                                  | 効かせる物                                                                                                                 | 強さ                 | 効く所             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------ |
+| 言い訳のコメント                        | [no-comments](rules/no-comments/)（[ast-grep](https://ast-grep.github.io/)）。JavaScript・TypeScript・CSS を見る           | CI で赤              | 検査を入れた所だけ |
+| コメントを消しただけの編集              | [no-comments](rules/no-comments/) の `edited`                                                                              | 問い返す（止めない） | 検査を入れた所だけ |
+| 文章だけの決まり                        | [no-instructions](rules/no-instructions/)                                                                                  | 書いた直後に見直し   | 検査を入れた所だけ |
+| PR の題名の形と、種類に合わないファイル | [pr-title](rules/pr-title/)（形は [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request)） | CI で赤              | 検査を入れた所だけ |
+| 調べずに別の AI にコードを書かせる      | [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                                | 頼む前に差し戻し     | 全部               |
+| 日本語で返す・返事のたびの通知          | 言葉を受け取るたびに 1 行足すフック                                                                                        | 毎回伝える           | 全部               |
 
 動かす Node は [package.json](package.json) の `engines` の版だけ。違う版では、書いた直後の検査が「動かなかった」と伝える。
 
@@ -39,6 +39,10 @@ PR には `rules / comments`（言い訳のコメント）と `rules / title`（
 
 検査の終わり方：0 は問題なし、1 は決まりに反した所がある、2 は検査が動かなかった。
 
-## 決まりを足す
+## 決まりを足す・直す・消す
 
-[check/rules.mjs](check/rules.mjs) に 1 件足す。`error` は CI も赤にし、`warning` は書いた直後に見直させるだけ。`find` は [ast-grep の決まり](https://ast-grep.github.io/reference/rule.html)、`files` はファイルの名前で見る。
+`rules/<止める物>/` のフォルダ 1 つだけを触る。`check/` は決まりを流す側で、決まりの中身を知らない。
+
+- `rule.mjs`：`written` は書いた物を見る。`error` は CI も赤にし、`warning` は書いた直後に見直させるだけ。`find` は [ast-grep の決まり](https://ast-grep.github.io/reference/rule.html)、`files` はファイルの名前で見る。`edited` は、編集の前と後を比べて問い返す
+- `<フォルダの名前>.test.mjs`：止める例と通す例
+- PR の情報を見る決まりは、`rule.mjs` の代わりに `action.yml` を置き、[rules.yml](.github/workflows/rules.yml) から呼ぶ
