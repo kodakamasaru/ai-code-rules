@@ -20,6 +20,7 @@
     "files",
     "hooks",
     "instructions",
+    "replying",
     "title",
     "!**/*.test.mjs",
     "biome.json"
