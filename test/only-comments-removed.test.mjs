@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const [{ matcher, hooks }, ...others] = JSON.parse(readFileSync(join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks
-  .PreToolUse;
+const { PreToolUse } = JSON.parse(readFileSync(join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks;
+const { matcher, hooks } = PreToolUse.find(({ matcher }) => matcher.includes('Edit'));
 const REGISTERED_ARGS = hooks[0].args.map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', ROOT));
 
 function asks(tool_name, tool_input) {
@@ -58,7 +58,6 @@ test('設定に書いた道具は、どれも本当に見ている', () => {
       MultiEdit: { file_path, edits: [{ old_string, new_string }] },
       Write: { file_path, content: new_string },
     };
-    assert.deepEqual(others, []);
     assert.deepEqual(matcher.split('|').toSorted(), Object.keys(inputs).toSorted());
     for (const [tool, input] of Object.entries(inputs)) assert.equal(asks(tool, input), true, tool);
   } finally {

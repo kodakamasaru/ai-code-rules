@@ -15,6 +15,7 @@
   },
   "files": [
     "cli",
+    "hooks",
     "src",
     "biome.json"
   ],
