@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const BIN = fileURLToPath(new URL('../cli/no-comments.mjs', import.meta.url));
+const BIN = fileURLToPath(new URL('./no-comments.mjs', import.meta.url));
 
 function run(files, args = ['.']) {
   const cwd = mkdtempSync(join(tmpdir(), 'ai-code-rules-'));

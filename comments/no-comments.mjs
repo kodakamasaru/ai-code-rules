@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { COMMENT_BANNED } from '../src/advice.mjs';
-import { bannedCommentLines } from '../src/comments.mjs';
-import { filesUnder, mayHoldComments } from '../src/files.mjs';
+import { COMMENT_BANNED } from './advice.mjs';
+import { bannedCommentLines } from './comments.mjs';
+import { filesUnder, mayHoldComments } from './files.mjs';
 
 const EXIT = { clean: 0, banned: 1, couldNotRun: 2 };
 

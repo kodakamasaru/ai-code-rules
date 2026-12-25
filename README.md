@@ -56,7 +56,7 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/hooks/only-comments-removed.mjs"]
+            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/comments/only-comments-removed.mjs"]
           }
         ]
       },
@@ -66,7 +66,7 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/hooks/looked-before-asking.mjs"]
+            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/asking/looked-before-asking.mjs"]
           }
         ]
       }
@@ -82,4 +82,12 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
 
 ## 変える時
 
-`npm run check` と `npm test` が緑であること。決まりを足す時は、止まる例と通る例を `test/` に足す。
+`npm run check` と `npm test` が緑であること。
+
+フォルダは決まりごとに分け、コードと試験を同じ所に置く。決まりを足す時は、止まる例と通る例の試験をそばに置く。
+
+- `comments/` コメントの決まり（`no-comments` と、問い返すフック）
+- `title/` PR の題名の決まり
+- `asking/` 担当を出す時の決まり
+- `hooks/` プラグインとして入れた時の、フックの登録だけ
+- `biome.json` 整形の設定

@@ -6,24 +6,26 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "no-comments": "cli/no-comments.mjs",
-    "check-title": "cli/check-title.mjs"
+    "no-comments": "comments/no-comments.mjs",
+    "check-title": "title/check-title.mjs"
   },
   "exports": {
     "./biome": "./biome.json",
     "./package.json": "./package.json"
   },
   "files": [
-    "cli",
+    "asking",
+    "comments",
     "hooks",
-    "src",
+    "title",
+    "!**/*.test.mjs",
     "biome.json"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "check": "biome ci . && node cli/no-comments.mjs .",
+    "check": "biome ci . && node comments/no-comments.mjs .",
     "test": "node --test"
   },
   "dependencies": {
