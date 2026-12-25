@@ -2,6 +2,7 @@
 import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import manifest from '../package.json' with { type: 'json' };
 
 const LATE_START_MS = 10_000;
 const NO_COMMIT = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
@@ -39,7 +40,7 @@ function problemsIn(root, { tool_input: { file_path: path }, duration_ms: took =
 }
 
 function installAndStartOver(input) {
-  execSync(INSTALL, { cwd: dirname(script), stdio: 'pipe' });
+  execSync(INSTALL, { cwd: dirname(dirname(script)), stdio: 'pipe' });
   const again = spawnSync(process.execPath, [script, calledAt], { input, stdio: ['pipe', 'inherit', 'inherit'] });
   process.exitCode = again.status;
 }
@@ -49,6 +50,8 @@ try {
   const call = JSON.parse(input);
   const root = projectAround(call.tool_input.file_path ? dirname(call.tool_input.file_path) : call.cwd);
   if (root && isCheckedByCi(root)) {
+    if (process.versions.node.split('.')[0] !== manifest.engines.node)
+      throw new Error(`Node ${manifest.engines.node} で動かす。今は ${process.version}`);
     const parts = await import('./look.mjs').catch((error) => {
       if (firstCalledAt) throw error;
     });

@@ -1,12 +1,16 @@
 {
   "name": "ai-code-rules",
   "private": true,
-  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": "26"
+  },
   "scripts": {
-    "ci": "npm ci --ignore-scripts && npm ci --ignore-scripts --prefix code-rules && npm run check && npm test",
-    "check": "biome ci . && node code-rules/check.mjs",
+    "check": "biome ci . && node check/check.mjs",
     "test": "node --test"
+  },
+  "dependencies": {
+    "@ast-grep/napi": "0.51.4"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11"

@@ -1,7 +1,0 @@
-{
-  "name": "code-rules",
-  "description": "コメントと文章だけの決まりを書いた直後に見直させ、調べずに別の AI にコードを書かせるのを差し戻す",
-  "author": {
-    "name": "kodakamasaru"
-  }
-}

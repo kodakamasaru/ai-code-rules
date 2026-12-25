@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -67,8 +67,9 @@ function inProject(look) {
   });
 }
 
-const run = (script, options, plugin = import.meta.dirname) =>
-  spawnSync(process.execPath, [join(plugin, script)], { encoding: 'utf8', ...options });
+const PLUGIN = dirname(import.meta.dirname);
+const run = (script, options, plugin = PLUGIN) =>
+  spawnSync(process.execPath, [join(plugin, 'check', script)], { encoding: 'utf8', ...options });
 const ci = (cwd) => run('check.mjs', { cwd }).status;
 
 function afterWriting(cwd, tool_input, plugin) {
@@ -168,33 +169,50 @@ test('git が動かない時は、黙らずに「動かなかった」と伝え�
   });
 });
 
-const parts = (plugin) => join(plugin, 'node_modules');
+function withCopy(look) {
+  inFolder(({ cwd: copy }) => {
+    for (const part of ['check', 'package.json', 'package-lock.json', 'node_modules/@ast-grep'])
+      cpSync(join(PLUGIN, part), join(copy, part), { recursive: true });
+    look(copy);
+  });
+}
+
+const napi = (copy, file = '') => join(copy, 'node_modules/@ast-grep/napi', file);
 for (const [name, cut] of [
-  ['無い', (plugin) => rmSync(parts(plugin), { recursive: true })],
-  ['空のフォルダだけの', (plugin) => rmSync(join(parts(plugin), '@ast-grep'), { recursive: true })],
-  ['途中までしか入っていない', (plugin) => rmSync(join(parts(plugin), '@ast-grep/napi/index.js'))],
-  ['中身が書きかけの', (plugin) => writeFileSync(join(parts(plugin), '@ast-grep/napi/index.js'), 'const a = {')],
+  ['空のフォルダだけの', (copy) => rmSync(dirname(napi(copy)), { recursive: true })],
+  ['途中までしか入っていない', (copy) => rmSync(napi(copy, 'index.js'))],
+  ['書きかけの', (copy) => writeFileSync(napi(copy, 'index.js'), 'const a = {')],
 ]) {
   test(`部品が${name}写しは、使う時に自分で直る`, () => {
-    inProject((project) => {
-      inFolder(({ cwd: plugin }) => {
-        cpSync(import.meta.dirname, plugin, { recursive: true });
-        cut(plugin);
-        project.write('a.ts', EXCUSE);
-        assert.equal(afterWriting(project.cwd, { command: 'シェルで書いた' }, plugin), true);
-        assert.equal(afterWriting(project.cwd, { file_path: join(project.cwd, 'a.ts') }, plugin), true);
+    inProject(({ cwd, write }) => {
+      withCopy((copy) => {
+        cut(copy);
+        write('a.ts', EXCUSE);
+        assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }, copy), true);
+        assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), true);
       });
     });
   });
 }
 
+test('決めた版でない Node では、黙らずに「動かなかった」と伝える', () => {
+  inProject(({ cwd, write }) => {
+    withCopy((copy) => {
+      writeFileSync(join(copy, 'package.json'), JSON.stringify({ type: 'module', engines: { node: '1' } }));
+      write('a.ts', EXCUSE);
+      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), 'stopped');
+    });
+  });
+});
+
 test('検査を入れていないプロジェクトでは、部品が無くても入れに行かない', () => {
   inFolder(({ cwd, write, git }) => {
     git('init', '--quiet');
     write('a.ts', EXCUSE);
-    inFolder(({ cwd: plugin }) => {
-      cpSync(join(import.meta.dirname, 'after-writing.mjs'), join(plugin, 'after-writing.mjs'));
-      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, plugin), false);
+    withCopy((copy) => {
+      rmSync(join(copy, 'node_modules'), { recursive: true });
+      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), false);
+      assert.equal(existsSync(join(copy, 'node_modules')), false);
     });
   });
 });

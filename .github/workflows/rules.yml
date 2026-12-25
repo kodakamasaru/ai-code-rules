@@ -23,10 +23,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: ai-code-rules/package.json
       - run: npm ci --omit=dev --ignore-scripts
-        working-directory: ai-code-rules/code-rules
-      - run: node ../ai-code-rules/code-rules/check.mjs
+        working-directory: ai-code-rules
+      - run: node ../ai-code-rules/check/check.mjs
         working-directory: project
   title:
     runs-on: ubuntu-latest
