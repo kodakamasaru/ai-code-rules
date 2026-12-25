@@ -8,7 +8,7 @@ AI が書くプロジェクトで共通に使う決まり。検査は 1 つの�
 | 文章だけの決まり               | 表の `sort-instructions`                                                                                                                                       | 書いた直後に見直し |
 | PR の題名                      | [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request)                                                                         | CI で赤            |
 | 調べずに別の AI に頼む         | Claude Code の [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                                                     | 頼む前に差し戻し   |
-| 日本語で返す                   | Claude Code の `language` 設定                                                                                                                                 | 設定               |
+| 日本語で返す                   | 言葉を受け取るたびに 1 行足すフック（`language` 設定だけでは、英語で頼むと英語で返った）                                                                       | 毎回伝える         |
 | 返事のたびの通知               | [replying/notified.mjs](replying/notified.mjs)                                                                                                                 | 1 回だけ差し戻し   |
 | 直した後の再審査なしでのマージ | GitHub の[必須の印](https://docs.github.com/ja/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | マージできない     |
 

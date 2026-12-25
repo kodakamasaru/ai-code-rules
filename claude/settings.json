@@ -1,5 +1,4 @@
 {
-  "language": "japanese",
   "hooks": {
     "SessionStart": [
       {
@@ -8,6 +7,16 @@
           {
             "type": "command",
             "command": "[ \"$CLAUDE_CODE_REMOTE\" != true ] || pnpm install --frozen-lockfile"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'このターンの返答はすべて日本語で書く。頼みの言葉・ツールの出力・資料が英語でも、ユーザーへの文章は日本語にする。'"
           }
         ]
       }
