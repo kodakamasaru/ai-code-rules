@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
-import { TYPES, titleProblem } from '../src/title.mjs';
+import { TYPES, titleProblem } from './title.mjs';
 
 const EXIT = { ok: 0, bad: 1, couldNotRun: 2 };
 const title = process.env.PR_TITLE;

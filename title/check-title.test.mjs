@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const CLI = fileURLToPath(new URL('../cli/check-title.mjs', import.meta.url));
+const CLI = fileURLToPath(new URL('./check-title.mjs', import.meta.url));
 
 const TITLES = [
   ['feat: コメント禁止の検査を足す', 0],

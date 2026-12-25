@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
-import { ONLY_COMMENTS_REMOVED } from '../src/advice.mjs';
-import { mayHoldComments } from '../src/files.mjs';
+import { ONLY_COMMENTS_REMOVED } from './advice.mjs';
+import { mayHoldComments } from './files.mjs';
 
 const STRING_OR_COMMENT =
   /(?<string>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*|^[ \t]*\*[^\n]*/gm;

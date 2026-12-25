@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { COMMENT_BANNED } from '../src/advice.mjs';
-import { bannedCommentLines } from '../src/comments.mjs';
-import { filesUnder, mayHoldComments } from '../src/files.mjs';
+import { COMMENT_BANNED } from './advice.mjs';
+import { bannedCommentLines } from './comments.mjs';
+import { filesUnder, mayHoldComments } from './files.mjs';
 
 const EXIT = { clean: 0, banned: 1, couldNotRun: 2 };
 
@@ -14,8 +14,9 @@ function bannedPlaces() {
     options: { exclude: { type: 'string', multiple: true, default: [] } },
   });
   const excluded = new Set(values.exclude.map((path) => resolve(path)));
-  const files = positionals.flatMap((path) => filesUnder(path, excluded)).filter(mayHoldComments);
-  if (!files.length) throw new Error('見るファイルが無い。使い方: no-comments <場所>... [--exclude <場所>]');
+  const places = positionals.length ? positionals : ['.'];
+  const files = places.flatMap((path) => filesUnder(path, excluded)).filter(mayHoldComments);
+  if (!files.length) throw new Error('見るファイルが無い。使い方: no-comments [<場所>...] [--exclude <場所>]');
   return files.flatMap((path) =>
     bannedCommentLines(path, readFileSync(path, 'utf8')).map((line) => `${path.replaceAll('\\', '/')}:${line}`),
   );

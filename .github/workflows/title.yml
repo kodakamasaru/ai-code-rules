@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: git diff --name-only --no-renames -z "$BASE"...HEAD | node cli/check-title.mjs
+      - run: git diff --name-only --no-renames -z "$BASE"...HEAD | node title/check-title.mjs
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

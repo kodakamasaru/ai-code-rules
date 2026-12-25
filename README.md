@@ -1,6 +1,6 @@
 # ai-code-rules
 
-AI が書くプロジェクトで共通に使う決まり。**2 つ以上のプロジェクトで実際に使う物だけ**を置く。1 つのプロジェクトにしか意味が無い決まりは、そのプロジェクトに置く。
+AI が書くプロジェクトで共通に使う決まり。
 
 | 名前                  | する事                                                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,14 +11,14 @@ AI が書くプロジェクトで共通に使う決まり。**2 つ以上のプ�
 
 ## 検査と整形を使う
 
-コミットの番号で固定して読み込む。上げる時は PR にする。pnpm を使う（npm 12 は git からの読み込みを初めから断る）。
+pnpm で入れる（npm 12 は git からの読み込みを初めから断る）。
 
 ```sh
 pnpm add -D "github:kodakamasaru/ai-code-rules#<コミットの番号>" @biomejs/biome
-pnpm exec no-comments . --exclude test/fixtures
+pnpm exec no-comments --exclude test/fixtures
 ```
 
-場所は `.` にして、見ない所だけを `--exclude` で書く。見る所を並べると、新しいフォルダを足し忘れても緑になる。
+何も書かなければ全部を見る。見ない所だけを `--exclude` で書く。
 
 `no-comments` の終わり方は 3 つ：緑 0、赤 1、動かなかった 2。見るファイルが無い時や、コードとして読めない時は、緑にせず 2 を返す。
 
@@ -56,7 +56,7 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/hooks/only-comments-removed.mjs"]
+            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/comments/only-comments-removed.mjs"]
           }
         ]
       },
@@ -66,7 +66,7 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/hooks/looked-before-asking.mjs"]
+            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/asking/looked-before-asking.mjs"]
           }
         ]
       }
@@ -75,11 +75,7 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
 }
 ```
 
-**フックは補助。必ず止めたい物は、PR の検査に置く。** 次の時は、何も言わずに動かない。
+次の時は、何も言わずに動かない。
 
 - `node_modules` が無い（新しい worktree も）。クラウドでは、上の `SessionStart` が始まるたびに入れる
 - [クラウド](https://code.claude.com/docs/en/cloud-environments.md)で、リポジトリを 2 つ以上使うセッション、プロジェクトのスレッド、Claude Tag のセッション
-
-## 変える時
-
-`npm run check` と `npm test` が緑であること。決まりを足す時は、止まる例と通る例を `test/` に足す。
