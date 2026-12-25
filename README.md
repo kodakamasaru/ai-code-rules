@@ -35,6 +35,8 @@ jobs:
 
 道具が作ったファイルは、`.gitattributes` に `<場所> linguist-generated` と書くと見ない（[GitHub の印](https://docs.github.com/ja/repositories/working-with-files/managing-files/customizing-how-changed-files-appear-on-github)）。
 
+PR には `rules / comments`（言い訳のコメント）と `rules / title`（PR の題名）の 2 つで出る。赤い時にマージを止めるには、[この 2 つの名前を必須にする](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging)。
+
 検査の終わり方：0 は問題なし、1 は決まりに反した所がある、2 は検査が動かなかった。
 
 ## 決まりを足す

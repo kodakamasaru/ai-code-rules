@@ -8,7 +8,6 @@ permissions:
   pull-requests: read
 jobs:
   comments:
-    name: 言い訳のコメントが無い
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -30,7 +29,6 @@ jobs:
       - run: node ../ai-code-rules/code-rules/check.mjs
         working-directory: project
   title:
-    name: "題名は「種類: 中身」で 72 字まで"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
