@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { Lang, parse } from '@ast-grep/napi';
-import { RULES } from './rules.mjs';
+import { EDITED, WRITTEN } from './rules.mjs';
 
 const LANGUAGES = {
   [Lang.JavaScript]: ['.js', '.cjs', '.mjs', '.jsx'],
@@ -30,17 +30,13 @@ function sourceOf(root, file) {
   return parse(languageOf(file), bytes.toString()).root();
 }
 
-function split(file, text) {
-  const source = parse(languageOf(file), text).root();
-  const comments = source.findAll({ rule: { kind: 'comment' } });
-  const code = source.commitEdits(comments.map((comment) => comment.replace('')));
-  return { lines: comments.flatMap((comment) => comment.text().split('\n')).length, code: code.replace(/\s+/g, '') };
-}
-
-export function onlyDropsComments(file, before, after) {
-  if (!languageOf(file)) return false;
-  const [old, next] = [split(file, before), split(file, after)];
-  return next.lines < old.lines && next.code === old.code;
+export function lookAtEdit(file, ...texts) {
+  const language = languageOf(file);
+  if (!language) return '';
+  const [before, after] = texts.map((text) => parse(language, text).root());
+  return EDITED.filter(({ find }) => find(before, after))
+    .map(({ message }) => message)
+    .join('\n\n');
 }
 
 const appliesTo = ({ files }, file) => (files ? files.test(file) : languageOf(file) !== undefined);
@@ -52,7 +48,7 @@ const placesIn = (root, file, find) =>
         .map((node) => `${file}:${node.range().start.line + 1}`)
     : [file];
 
-export function look(root, files, rules = RULES) {
+export function look(root, files, rules = WRITTEN) {
   const seen = files.filter((file) => rules.some((rule) => appliesTo(rule, file)));
   const problems = rules.flatMap((rule) => {
     const places = seen.filter((file) => appliesTo(rule, file)).flatMap((file) => placesIn(root, file, rule.find));

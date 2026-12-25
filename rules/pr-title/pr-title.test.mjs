@@ -6,10 +6,10 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-const workflow = readFileSync(new URL('../../.github/workflows/rules.yml', import.meta.url), 'utf8');
-const [, headerPattern] = workflow.match(/headerPattern: '(.+)'/);
-const [, types] = workflow.match(/types: \|\n((?: {12}\w+\n)+)/);
-const compareWithFiles = workflow.split('run: |\n').at(-1);
+const action = readFileSync(new URL('./action.yml', import.meta.url), 'utf8');
+const [, headerPattern] = action.match(/headerPattern: '(.+)'/);
+const [, types] = action.match(/types: \|\n((?: {10}\w+\n)+)/);
+const compareWithFiles = action.split('run: |\n').at(-1);
 
 const CASES = [
   ['feat: コメント禁止の検査を足す', ['src/a.ts'], 'green'],

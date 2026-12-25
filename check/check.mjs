@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 try {
   const { filesIn, look, rootOf } = await import('./look.mjs');
-  const { RULES } = await import('./rules.mjs');
+  const { WRITTEN } = await import('./rules.mjs');
   const root = rootOf('.');
-  const mustPass = RULES.filter(({ severity }) => severity === 'error');
+  const mustPass = WRITTEN.filter(({ severity }) => severity === 'error');
   const { seen, problems } = look(root, filesIn(root, '--exclude-standard', '--', ':/'), mustPass);
   if (!seen) throw new Error('見るファイルが 1 つも無い');
   console.error(problems || `${seen} 件を見た。問題なし`);

@@ -32,26 +32,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - id: title
-        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          headerPattern: '^(?=.{1,72}$)([a-z]+)(?:\(([a-z0-9-]+)\))?!?: (\S.*)$'
-          types: |
-            feat
-            fix
-            refactor
-            docs
-            test
-            chore
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          FILES: repos/${{ github.repository }}/pulls/${{ github.event.number }}/files
-          TYPE: ${{ steps.title.outputs.type }}
-        run: |
-          outside=$(gh api --paginate "$FILES" --jq '
-            .[] | .filename, .previous_filename // empty
-            | (if test("\\.test\\.[cm]?[jt]sx?$|^(test|cases)/") then "test" elif test("\\.md$|^docs/") then "docs" else "code" end) as $kind
-            | select({ docs: ["docs"], test: ["test"], refactor: ["docs", "code"] }[env.TYPE] | . and (index($kind) == null))')
-          [ -z "$outside" ] || { echo "::error::題名は $TYPE なのに、合わないファイルが変わっている"; echo "$outside"; exit 1; }
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: ai-code-rules
+          persist-credentials: false
+      - uses: ./ai-code-rules/rules/pr-title

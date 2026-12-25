@@ -5,11 +5,24 @@ const INSTEAD = `- コードがすでに同じことを言っているなら、�
 const COMMENT = `コメント禁止。コメントが要ったのはなぜかを考え、コメントなしで読み手に伝わる実装にする。
 ${INSTEAD}`;
 
-export const COMMENTS_DROPPED = `コメントを消すだけの編集になっている。どうしてそのコメントが要ったのかを先に考える。
+const COMMENTS_DROPPED = `コメントを消すだけの編集になっている。どうしてそのコメントが要ったのかを先に考える。
 ${INSTEAD}
 消すだけでよいと決めたら、どの名前や構造が同じことを言っているかを答えに書く。`;
 
-export const RULES = [
+function split(source) {
+  const comments = source.findAll({ rule: { kind: 'comment' } });
+  const code = source.commitEdits(comments.map((comment) => comment.replace('')));
+  return { lines: comments.flatMap((comment) => comment.text().split('\n')).length, code: code.replace(/\s+/g, '') };
+}
+
+function onlyDropsComments(before, after) {
+  const [old, next] = [split(before), split(after)];
+  return next.lines < old.lines && next.code === old.code;
+}
+
+export const edited = [{ find: onlyDropsComments, message: COMMENTS_DROPPED }];
+
+export const written = [
   {
     severity: 'error',
     find: { kind: 'comment', not: { regex: String.raw`^(//|/\*+)(\s|\*)*(https?://[!-~]+(\s|\*)*)+/?$` } },

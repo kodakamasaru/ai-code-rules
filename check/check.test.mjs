@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
-import { AN_HOUR_AGO, afterWriting, ci, EXIT, inFolder, inProject, PLUGIN } from './trial.mjs';
+import { after, test } from 'node:test';
+import * as trial from './trial.mjs';
+
+const { AN_HOUR_AGO, copyWithSampleRule, EXIT, inFolder, inProject } = trial;
+const SAMPLED = mkdtempSync(join(tmpdir(), 'ai-code-rules-'));
+copyWithSampleRule(SAMPLED);
+after(() => rmSync(SAMPLED, { recursive: true }));
+const ci = (cwd) => trial.ci(cwd, SAMPLED);
+const afterWriting = (cwd, tool_input, plugin = SAMPLED) => trial.afterWriting(cwd, tool_input, plugin);
 
 const EXCUSE = '// 時間が無いので仮\nconst a = 1;';
 
@@ -88,8 +96,7 @@ test('git が動かない時は、黙らずに「動かなかった」と伝え�
 
 function withCopy(look) {
   inFolder(({ cwd: copy }) => {
-    for (const part of ['check', 'rules', 'package.json', 'package-lock.json', 'node_modules/@ast-grep'])
-      cpSync(join(PLUGIN, part), join(copy, part), { recursive: true });
+    copyWithSampleRule(copy);
     look(copy);
   });
 }

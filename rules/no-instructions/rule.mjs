@@ -4,7 +4,7 @@ const INSTRUCTIONS = `AI や人が読む文書を書いた。文章の決まり�
 - 検査にできない決まりと、コードを読めば分かる事：消す
 どの文をどれにしたかを答えに書く。もう分けた後なら、そのまま進む。`;
 
-export const RULES = [
+export const written = [
   {
     severity: 'warning',
     files: /(^|\/)((AGENTS|CLAUDE|CLAUDE\.local|README)\.md|\.claude\/rules\/.*\.md)$/,

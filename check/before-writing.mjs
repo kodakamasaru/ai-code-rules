@@ -12,10 +12,10 @@ const {
 } = JSON.parse(readFileSync(0, 'utf8')).tool_input;
 
 if (existsSync(path) && checkedProjectAround(dirname(path))) {
-  const { onlyDropsComments } = await import('./look.mjs');
-  const { COMMENTS_DROPPED: additionalContext } = await import('./rules.mjs');
+  const { lookAtEdit } = await import('./look.mjs');
   const before = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
   const after = content ?? before[replace_all ? 'replaceAll' : 'replace'](old_string, () => new_string);
-  if (onlyDropsComments(path, before, after))
+  const additionalContext = lookAtEdit(path, before, after);
+  if (additionalContext)
     console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext } }));
 }
