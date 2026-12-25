@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { parseSync } from 'oxc-parser';
 
 const SOURCE_URLS_ONLY = /^\s*(?:\*?\s*https?:\/\/[\x21-\x7e]+\s*)+$/;
@@ -6,7 +7,7 @@ const CSS_STRING_OR_COMMENT = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\
 const STYLE = /\.css$/;
 const SCRIPT_OR_STYLE = /\.(?:[cm]?[jt]sx?|css)$/;
 
-export const mayHoldComments = (path) => SCRIPT_OR_STYLE.test(path);
+const mayHoldComments = (path) => SCRIPT_OR_STYLE.test(path);
 
 const RUN_WITH_NODE = /^#!\/usr\/bin\/env node\r?\n/;
 const isHashbang = (text, { start }) => start === 0 && RUN_WITH_NODE.test(text);
@@ -24,7 +25,11 @@ const styleComments = (text) =>
 
 const lineAt = (text, offset) => text.slice(0, offset).split('\n').length;
 
-export function bannedCommentLines(path, text) {
+export function bannedComments(path) {
+  if (!mayHoldComments(path)) return [];
+  const text = readFileSync(path, 'utf8');
   const comments = STYLE.test(path) ? styleComments(text) : scriptComments(path, text);
-  return comments.filter(({ value }) => !SOURCE_URLS_ONLY.test(value)).map(({ start }) => lineAt(text, start));
+  return comments
+    .filter(({ value }) => !SOURCE_URLS_ONLY.test(value))
+    .map(({ start }) => `${path}:${lineAt(text, start)}`);
 }
