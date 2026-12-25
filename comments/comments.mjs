@@ -4,6 +4,9 @@ const SOURCE_URLS_ONLY = /^\s*(?:\*?\s*https?:\/\/[\x21-\x7e]+\s*)+$/;
 const CSS_STRING_OR_COMMENT = /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\/\*(?<body>[\s\S]*?)\*\//g;
 
 const STYLE = /\.css$/;
+const SCRIPT_OR_STYLE = /\.(?:[cm]?[jt]sx?|css)$/;
+
+export const mayHoldComments = (path) => SCRIPT_OR_STYLE.test(path);
 
 const RUN_WITH_NODE = /^#!\/usr\/bin\/env node\r?\n/;
 const isHashbang = (text, { start }) => start === 0 && RUN_WITH_NODE.test(text);

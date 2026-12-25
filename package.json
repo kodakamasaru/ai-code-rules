@@ -7,7 +7,8 @@
   "type": "module",
   "bin": {
     "no-comments": "comments/no-comments.mjs",
-    "check-title": "title/check-title.mjs"
+    "check-title": "title/check-title.mjs",
+    "no-instructions": "instructions/no-instructions.mjs"
   },
   "exports": {
     "./biome": "./biome.json",
@@ -16,7 +17,9 @@
   "files": [
     "asking",
     "comments",
+    "files",
     "hooks",
+    "instructions",
     "title",
     "!**/*.test.mjs",
     "biome.json"
@@ -25,7 +28,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "biome ci . && node comments/no-comments.mjs .",
+    "check": "biome ci . && node comments/no-comments.mjs && node instructions/no-instructions.mjs",
     "test": "node --test"
   },
   "dependencies": {
