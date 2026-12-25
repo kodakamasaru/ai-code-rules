@@ -1,46 +1,41 @@
 # ai-code-rules
 
-AI が書くプロジェクトで共通に使う決まり。検査は 1 つの表（[check/rules.mjs](check/rules.mjs)）にあり、CI と、Claude Code が書いた直後の両方が同じ表を使う。
+AI が書くプロジェクトで共通に使う決まり。Claude Code のプラグインと、GitHub の検査 1 つでできている。
 
-| 困り事                         | 効かせる物                                                                                                                                                     | 強さ               |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| 言い訳のコメント               | 表の `no-comments`（[ast-grep](https://ast-grep.github.io/)）                                                                                                  | CI で赤            |
-| 文章だけの決まり               | 表の `sort-instructions`                                                                                                                                       | 書いた直後に見直し |
-| PR の題名                      | [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request)                                                                         | CI で赤            |
-| 調べずに別の AI に頼む         | Claude Code の [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                                                     | 頼む前に差し戻し   |
-| 日本語で返す                   | 言葉を受け取るたびに 1 行足すフック（`language` 設定だけでは、英語で頼むと英語で返った）                                                                       | 毎回伝える         |
-| 返事のたびの通知               | [replying/notified.mjs](replying/notified.mjs)                                                                                                                 | 1 回だけ差し戻し   |
-| 直した後の再審査なしでのマージ | GitHub の[必須の印](https://docs.github.com/ja/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | マージできない     |
+| 困り事                       | 効かせる物                                                                                                    | 強さ               | 効く所             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------ |
+| 言い訳のコメント             | [表](check/rules.mjs)の 1 行目（[ast-grep](https://ast-grep.github.io/)）。JavaScript・TypeScript・CSS を見る | CI で赤            | 検査を入れた所だけ |
+| 文章だけの決まり             | [表](check/rules.mjs)の 2 行目                                                                                | 書いた直後に見直し | 検査を入れた所だけ |
+| PR の題名                    | [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request)                        | CI で赤            | 検査を入れた所だけ |
+| 調べずに別の AI に頼む       | [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                   | 頼む前に差し戻し   | 全部               |
+| 間違いを報告しただけで終わる | prompt 型フック                                                                                               | 1 回だけ差し戻し   | 全部               |
+| 日本語で返す                 | 言葉を受け取るたびに 1 行足すフック                                                                           | 毎回伝える         | 全部               |
+| 返事のたびの通知             | [replying/notified.mjs](replying/notified.mjs)                                                                | 1 回だけ差し戻し   | 全部               |
 
-## プロジェクトに入れる
+## 口座に 1 回だけ入れる
 
-```sh
-pnpm add -D "github:kodakamasaru/ai-code-rules#<コミットの番号>"
+[claude.ai のプラグイン](https://claude.ai/customize/plugins)で **Add > Add marketplace** に `kodakamasaru/ai-code-rules` と書き、出てきた ai-code-rules を足して、**Sync automatically** を入れる。[同じ口座でサインインした PC にもクラウドにも届く](https://code.claude.com/docs/en/plugins/loading#synced-plugins)。
+
+## プロジェクトに検査を入れる
+
+`.github/workflows/rules.yml` に置く。プロジェクトに写す物はこれだけで、あると、書いた直後の見直しも働き始める。
+
+```yaml
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  rules:
+    uses: kodakamasaru/ai-code-rules/.github/workflows/rules.yml@<コミットの番号>
 ```
 
-1. CI に `pnpm exec ai-code-rules` を足す。見ない所は `--globs '!test/fixtures'`
-2. [claude/settings.json](claude/settings.json) の中身を、プロジェクトの `.claude/settings.json` に入れる
-3. 題名の検査を呼ぶ
+道具が作ったファイルは、`.gitattributes` に `<場所> linguist-generated` と書くと見ない（[GitHub の印](https://docs.github.com/ja/repositories/working-with-files/managing-files/customizing-how-changed-files-appear-on-github)）。
 
-   ```yaml
-   on:
-     pull_request:
-       types: [opened, edited, reopened, synchronize]
-   permissions:
-     pull-requests: read
-   jobs:
-     title:
-       uses: kodakamasaru/ai-code-rules/.github/workflows/title.yml@<コミットの番号>
-   ```
-
-4. main の ruleset で、印 `review` を必須にする。審査が通ったら、審査した側が審査したコミットに付ける。直すとコミットが変わるので、印は付け直しになる
-
-   ```sh
-   gh api "repos/{owner}/{repo}/statuses/<審査したコミットの番号>" -f state=success -f context=review
-   ```
-
-整形（Biome）は、`biome.json` に `{ "extends": ["ai-code-rules/biome"] }` と書く。
+検査の終わり方：0 は問題なし、1 は決まりに反した所がある、2 は検査が動かなかった。
 
 ## 決まりを足す
 
-[check/rules.mjs](check/rules.mjs) に 1 件足す。`error` は CI も赤にし、`warning` は書いた直後に見直させるだけ。書き方は [ast-grep の決まり](https://ast-grep.github.io/reference/yaml.html)と同じ。
+[check/rules.mjs](check/rules.mjs) に 1 件足す。`error` は CI も赤にし、`warning` は書いた直後に見直させるだけ。`find` は [ast-grep の決まり](https://ast-grep.github.io/reference/rule.html)、`files` はファイルの名前で見る。
