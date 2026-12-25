@@ -41,7 +41,7 @@ export function inProject(look) {
 }
 
 export const PLUGIN = dirname(import.meta.dirname);
-export const run = (script, options, plugin = PLUGIN) =>
+const run = (script, options, plugin = PLUGIN) =>
   spawnSync(process.execPath, [join(plugin, 'check', script)], { encoding: 'utf8', ...options });
 export const ci = (cwd, plugin) => run('check.mjs', { cwd }, plugin).status;
 
@@ -51,14 +51,20 @@ export function afterWriting(cwd, tool_input, plugin) {
   return status === 2 ? 'stopped' : status === 0 && stdout !== '';
 }
 
-export function tryCases(cases) {
+export function asksBeforeWriting(tool_input, plugin) {
+  const { status, stdout } = run('before-writing.mjs', { input: JSON.stringify({ tool_input }) }, plugin);
+  assert.equal(status, 0);
+  return stdout !== '';
+}
+
+export function tryCases(cases, plugin) {
   for (const { file, text, ci: result, asked } of cases) {
     test(`${file}${typeof text === 'string' ? `「${text.split('\n')[0]}」` : ''}は CI で ${result}、書いた直後は ${asked}`, () => {
       inProject(({ cwd, write }) => {
         write(file, text);
-        assert.equal(ci(cwd), EXIT[result]);
-        assert.equal(afterWriting(cwd, { file_path: join(cwd, file) }), asked);
-        assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }), asked);
+        assert.equal(ci(cwd, plugin), EXIT[result]);
+        assert.equal(afterWriting(cwd, { file_path: join(cwd, file) }, plugin), asked);
+        assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }, plugin), asked);
       });
     });
   }

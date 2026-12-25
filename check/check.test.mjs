@@ -9,7 +9,8 @@ const { AN_HOUR_AGO, EXIT, inFolder, inProject, PLUGIN } = trial;
 const SAMPLE = `export const written = [
   { severity: 'error', find: { kind: 'comment' }, message: '赤にする見本' },
   { severity: 'warning', files: /(AGENTS|README)\\.md$/, message: '見直させる見本' },
-];`;
+];
+export const edited = [{ find: (before, after) => before.text() !== after.text(), message: '問い返す見本' }];`;
 
 function copyWithSampleRule(copy) {
   for (const part of ['check', 'package.json', 'package-lock.json', 'node_modules/@ast-grep'])
@@ -25,6 +26,42 @@ const ci = (cwd) => trial.ci(cwd, SAMPLED);
 const afterWriting = (cwd, tool_input, plugin = SAMPLED) => trial.afterWriting(cwd, tool_input, plugin);
 
 const EXCUSE = '// 時間が無いので仮\nconst a = 1;';
+
+trial.tryCases(
+  [
+    { file: 'a.js', text: EXCUSE, ci: 'red', asked: true },
+    { file: 'a.tsx', text: 'export const A = () => <p>{/* 仮 */}</p>;', ci: 'red', asked: true },
+    { file: 'a.css', text: '/* 仮 */', ci: 'red', asked: true },
+    { file: 'i.ts', text: `\uFEFF${EXCUSE}`, ci: 'red', asked: true },
+    { file: 'app/[id].ts', text: EXCUSE, ci: 'red', asked: true },
+    { file: 'made/a.ts', text: EXCUSE, ci: 'green', asked: false },
+    { file: 'big.ts', text: `// 仮\nconst a = '${'x'.repeat(4_300_000)}';`, ci: 'red', asked: true },
+    { file: 'utf16.ts', text: Buffer.from(`\uFEFF${EXCUSE}`, 'utf16le'), ci: 'stopped', asked: 'stopped' },
+    { file: 'no-bom.ts', text: Buffer.from('// tmp', 'utf16le'), ci: 'stopped', asked: 'stopped' },
+    { file: 'sjis.ts', text: Buffer.from('2f2f2089bc', 'hex'), ci: 'stopped', asked: 'stopped' },
+  ],
+  SAMPLED,
+);
+
+test('編集の前と後を決まりに渡し、問い返す', () => {
+  inProject(({ cwd, write }) => {
+    write('a.ts', 'const a = 1;');
+    write('a.md', 'const a = 1;');
+    const asks = (file, new_string) =>
+      trial.asksBeforeWriting({ file_path: join(cwd, file), old_string: '1', new_string }, SAMPLED);
+    assert.equal(asks('a.ts', '2'), true);
+    assert.equal(asks('a.ts', '1'), false);
+    assert.equal(asks('a.md', '2'), false);
+  });
+});
+
+test('名前に [ ] のあるファイルを書いた時、似た名前の別のファイルは見ない', () => {
+  inProject(({ cwd, write }) => {
+    write('app/i.ts', EXCUSE);
+    write('app/[id].ts', 'const a = 1;');
+    assert.equal(afterWriting(cwd, { file_path: join(cwd, 'app/[id].ts') }), false);
+  });
+});
 
 for (const list of ['.gitignore', '.ignore']) {
   test(`${list} に載っていても、git に入っていれば赤`, () => {
