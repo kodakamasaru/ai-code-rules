@@ -2,12 +2,12 @@
 
 AI が書くプロジェクトで共通に使う決まり。**2 つ以上のプロジェクトで実際に使う物だけ**を置く。1 つのプロジェクトにしか意味が無い決まりは、そのプロジェクトに置く。
 
-| 名前                     | する事                                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `no-comments`            | コメントを赤にする。通るのは出典の URL だけ。JavaScript・TypeScript（JSX も）・CSS                         |
-| `check-title`            | PR の題名を「種類: 中身」に縛り、種類と変えたファイルが合うかを見る。squash で題名が main の記録になるため |
-| `ai-code-rules/biome`    | 整形の設定（Biome）                                                                                        |
-| Claude Code のプラグイン | コメントを消しただけの編集に、実装を直したかを問い返す。編集は止めない                                     |
+| 名前                  | する事                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-comments`         | コメントを赤にする。通るのは出典の URL だけ。JavaScript・TypeScript（JSX も）・CSS                                                                      |
+| `check-title`         | PR の題名を「種類: 中身」に縛り、種類と変えたファイルが合うかを見る。squash で題名が main の記録になるため                                              |
+| `ai-code-rules/biome` | 整形の設定（Biome）                                                                                                                                     |
+| Claude Code のフック  | コメントを消しただけの編集に、実装を直したかを問い返す（止めない）。担当を出す頼み文に「先に解いた人：URL」と「効いている決まり：」の行が無ければ止める |
 
 ## 検査と整形を使う
 
@@ -34,20 +34,51 @@ git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exe
 { "extends": ["ai-code-rules/biome"] }
 ```
 
-## 問い返すフックを使う
+## フックを使う
 
-プロジェクトの Claude Code の設定に書く。`ref` は 40 文字のコミットの番号。
+部品として入れた物を、プロジェクトの `.claude/settings.json` から呼ぶ。利用者ごとの設定（`~/.claude`）は、その PC でしか動かない。
 
 ```json
 {
-  "extraKnownMarketplaces": {
-    "ai-code-rules": {
-      "source": { "source": "github", "repo": "kodakamasaru/ai-code-rules", "ref": "<コミットの番号>" }
-    }
-  },
-  "enabledPlugins": { "ai-code-rules@ai-code-rules": true }
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          { "type": "command", "command": "[ \"$CLAUDE_CODE_REMOTE\" != true ] || pnpm install --frozen-lockfile" }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/hooks/only-comments-removed.mjs"]
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/hooks/looked-before-asking.mjs"]
+          }
+        ]
+      }
+    ]
+  }
 }
 ```
+
+**フックは補助。必ず止めたい物は、PR の検査に置く。** 次の時は、何も言わずに動かない。
+
+- `node_modules` が無い（新しい worktree も）。クラウドでは、上の `SessionStart` が始まるたびに入れる
+- [クラウド](https://code.claude.com/docs/en/cloud-environments.md)で、リポジトリを 2 つ以上使うセッション、プロジェクトのスレッド、Claude Tag のセッション
 
 ## 変える時
 

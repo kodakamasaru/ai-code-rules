@@ -1,5 +1,5 @@
 {
   "name": "ai-code-rules",
-  "description": "コメントを消しただけの編集に、実装を直したかを問い返す",
+  "description": "コメントを消しただけの編集に問い返し、調べた跡と効いている決まりの無い頼み文で担当を出すのを止める",
   "author": { "name": "kodakamasaru" }
 }
