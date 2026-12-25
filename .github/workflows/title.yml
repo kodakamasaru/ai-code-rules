@@ -2,19 +2,22 @@ name: title
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
+  workflow_call:
 permissions:
-  contents: read
+  pull-requests: read
 jobs:
   title:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - run: git diff --name-only --no-renames -z "$BASE"...HEAD | node title/check-title.mjs
-        shell: bash
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          types: |
+            feat
+            fix
+            refactor
+            docs
+            test
+            chore

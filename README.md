@@ -1,81 +1,46 @@
 # ai-code-rules
 
-AI が書くプロジェクトで共通に使う決まり。
+AI が書くプロジェクトで共通に使う決まり。検査は 1 つの表（[check/rules.mjs](check/rules.mjs)）にあり、CI と、Claude Code が書いた直後の両方が同じ表を使う。
 
-| 名前                  | する事                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `no-comments`         | コメントを赤にする。通るのは出典の URL だけ。JavaScript・TypeScript（JSX も）・CSS                                                                      |
-| `check-title`         | PR の題名を「種類: 中身」に縛り、種類と変えたファイルが合うかを見る。squash で題名が main の記録になるため                                              |
-| `ai-code-rules/biome` | 整形の設定（Biome）                                                                                                                                     |
-| Claude Code のフック  | コメントを消しただけの編集に、実装を直したかを問い返す（止めない）。担当を出す頼み文に「先に解いた人：URL」と「効いている決まり：」の行が無ければ止める |
+| 困り事                         | 効かせる物                                                                                                                                                     | 強さ               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 言い訳のコメント               | 表の `no-comments`（[ast-grep](https://ast-grep.github.io/)）                                                                                                  | CI で赤            |
+| 文章だけの決まり               | 表の `sort-instructions`                                                                                                                                       | 書いた直後に見直し |
+| PR の題名                      | [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request)                                                                         | CI で赤            |
+| 調べずに別の AI に頼む         | Claude Code の [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                                                     | 頼む前に差し戻し   |
+| 日本語で返す                   | Claude Code の `language` 設定                                                                                                                                 | 設定               |
+| 返事のたびの通知               | [replying/notified.mjs](replying/notified.mjs)                                                                                                                 | 1 回だけ差し戻し   |
+| 直した後の再審査なしでのマージ | GitHub の[必須の印](https://docs.github.com/ja/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | マージできない     |
 
-## 検査と整形を使う
-
-pnpm で入れる（npm 12 は git からの読み込みを初めから断る）。
-
-```sh
-pnpm add -D "github:kodakamasaru/ai-code-rules#<コミットの番号>" @biomejs/biome
-pnpm exec no-comments --exclude test/fixtures
-```
-
-何も書かなければ全部を見る。見ない所だけを `--exclude` で書く。
-
-`no-comments` の終わり方は 3 つ：緑 0、赤 1、動かなかった 2。見るファイルが無い時や、コードとして読めない時は、緑にせず 2 を返す。
-
-題名は CI で見る。
+## プロジェクトに入れる
 
 ```sh
-git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exec check-title
+pnpm add -D "github:kodakamasaru/ai-code-rules#<コミットの番号>"
 ```
 
-整形は、プロジェクトの `biome.json` に書く。
+1. CI に `pnpm exec ai-code-rules` を足す。見ない所は `--globs '!test/fixtures'`
+2. [claude/settings.json](claude/settings.json) の中身を、プロジェクトの `.claude/settings.json` に入れる
+3. 題名の検査を呼ぶ
 
-```json
-{ "extends": ["ai-code-rules/biome"] }
-```
+   ```yaml
+   on:
+     pull_request:
+       types: [opened, edited, reopened, synchronize]
+   permissions:
+     pull-requests: read
+   jobs:
+     title:
+       uses: kodakamasaru/ai-code-rules/.github/workflows/title.yml@<コミットの番号>
+   ```
 
-## フックを使う
+4. main の ruleset で、印 `review` を必須にする。審査が通ったら、審査した側が審査したコミットに付ける。直すとコミットが変わるので、印は付け直しになる
 
-部品として入れた物を、プロジェクトの `.claude/settings.json` から呼ぶ。利用者ごとの設定（`~/.claude`）は、その PC でしか動かない。
+   ```sh
+   gh api "repos/{owner}/{repo}/statuses/<審査したコミットの番号>" -f state=success -f context=review
+   ```
 
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          { "type": "command", "command": "[ \"$CLAUDE_CODE_REMOTE\" != true ] || pnpm install --frozen-lockfile" }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|MultiEdit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/comments/only-comments-removed.mjs"]
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/asking/looked-before-asking.mjs"]
-          }
-        ]
-      }
-    ]
-  }
-}
-```
+整形（Biome）は、`biome.json` に `{ "extends": ["ai-code-rules/biome"] }` と書く。
 
-次の時は、何も言わずに動かない。
+## 決まりを足す
 
-- `node_modules` が無い（新しい worktree も）。クラウドでは、上の `SessionStart` が始まるたびに入れる
-- [クラウド](https://code.claude.com/docs/en/cloud-environments.md)で、リポジトリを 2 つ以上使うセッション、プロジェクトのスレッド、Claude Tag のセッション
+[check/rules.mjs](check/rules.mjs) に 1 件足す。`error` は CI も赤にし、`warning` は書いた直後に見直させるだけ。書き方は [ast-grep の決まり](https://ast-grep.github.io/reference/yaml.html)と同じ。

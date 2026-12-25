@@ -1,35 +1,33 @@
 {
   "name": "ai-code-rules",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Lint, formatting and Claude Code hooks shared by my AI-written projects",
+  "description": "Lint, formatting and Claude Code settings shared by my AI-written projects",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "no-comments": "comments/no-comments.mjs",
-    "check-title": "title/check-title.mjs"
+    "ai-code-rules": "check/check.mjs"
   },
   "exports": {
     "./biome": "./biome.json",
     "./package.json": "./package.json"
   },
   "files": [
-    "asking",
-    "comments",
-    "hooks",
-    "title",
+    "check",
+    "claude",
+    "replying",
     "!**/*.test.mjs",
     "biome.json"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24.2"
   },
   "scripts": {
-    "check": "biome ci . && node comments/no-comments.mjs .",
+    "check": "biome ci . && node check/check.mjs",
     "test": "node --test"
   },
   "dependencies": {
-    "oxc-parser": "^0.163.0"
+    "@ast-grep/cli": "0.51.4"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11"
