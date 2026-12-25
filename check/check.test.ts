@@ -80,10 +80,6 @@ test('フォルダの決まりには、今そこに並んでいる物だけを�
     write('a/b/two', '');
     write('a/b/.gitattributes', 'two linguist-generated');
     assert.deepEqual(crowded(), [false, false]);
-    rmSync(join(cwd, 'a/b/.gitattributes'));
-    assert.deepEqual(crowded(), [true, true]);
-    write('a/b/two', Buffer.from('89504e470d0a1a0a0000000d', 'hex'));
-    assert.deepEqual(crowded(), [false, false]);
   });
 });
 

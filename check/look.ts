@@ -1,6 +1,6 @@
 import { isUtf8 } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { Lang, parse, type Rule } from '@ast-grep/napi';
 import { EDITED, WRITTEN, type Written } from './rules.ts';
@@ -51,12 +51,10 @@ const placesIn = (root: string, file: string, find?: Rule) =>
         .map((node) => `${file}:${node.range().start.line + 1}`)
     : [file];
 
-const isText = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() && !readFileSync(path).includes(0);
-
 function foldersAround(root: string, files: string[]) {
   const folders = new Set(files.map((file) => dirname(file)));
   const siblings = filesIn(root, '--exclude-standard', '--', ':/').filter(
-    (file) => folders.has(dirname(file)) && isText(join(root, file)),
+    (file) => folders.has(dirname(file)) && existsSync(join(root, file)),
   );
   return Map.groupBy(siblings, (file) => dirname(file));
 }
