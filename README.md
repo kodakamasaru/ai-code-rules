@@ -26,7 +26,7 @@ jobs:
     uses: kodakamasaru/ai-code-rules/.github/workflows/rules.yml@<コミットの番号>
 ```
 
-道具が作ったファイルは、`.gitattributes` に `<場所> linguist-generated` と書くと見ない（[GitHub の印](https://docs.github.com/ja/repositories/working-with-files/managing-files/customizing-how-changed-files-appear-on-github)）。
+道具が作ったファイルは、`.gitattributes` に `<場所> linguist-generated` と書くと、中身は見ない。横に並んだ数には入る（[GitHub の印](https://docs.github.com/ja/repositories/working-with-files/managing-files/customizing-how-changed-files-appear-on-github)）。
 
 PR には `rules / ` で始まる名前で出る。赤い時にマージを止めるには、[出た名前を全部必須にする](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging)。
 

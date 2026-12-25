@@ -66,7 +66,7 @@ test('名前に [ ] のあるファイルを書いた時、似た名前の別の
   });
 });
 
-test('フォルダの決まりには、今そこに並んでいる物だけを渡す', () => {
+test('フォルダの決まりには、今そこに並んでいる物を、道具が作った印の付いた物も渡す', () => {
   inProject(({ cwd, write, commit }) => {
     const crowded = () => [ci(cwd) === EXIT.red, afterWriting(cwd, { file_path: join(cwd, 'a/b/one') })];
     write('a/b/one', '');
@@ -78,8 +78,8 @@ test('フォルダの決まりには、今そこに並んでいる物だけを�
     rmSync(join(cwd, 'a/b/two'));
     assert.deepEqual(crowded(), [false, false]);
     write('a/b/two', '');
-    write('a/b/.gitattributes', 'two linguist-generated');
-    assert.deepEqual(crowded(), [false, false]);
+    write('a/b/.gitattributes', '* linguist-generated');
+    assert.deepEqual(crowded(), [true, true]);
   });
 });
 

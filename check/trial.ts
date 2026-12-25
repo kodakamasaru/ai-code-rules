@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import config from '../hooks/hooks.json' with { type: 'json' };
 
 type Write = (file: string, text: string | Buffer) => void;
 export type Project = { cwd: string; write: Write; git: (...args: string[]) => void; commit: (date?: Date) => void };
@@ -48,18 +49,24 @@ export function inProject(look: (project: Project) => void) {
 }
 
 export const PLUGIN = dirname(import.meta.dirname);
-const run = (script: string, options: { cwd?: string; input?: string }, plugin = PLUGIN) =>
-  spawnSync(process.execPath, [join(plugin, 'check', script)], { ...options, encoding: 'utf8' });
-export const ci = (cwd: string, plugin?: string) => run('check.ts', { cwd }, plugin).status;
+export const ci = (cwd: string, plugin = PLUGIN) =>
+  spawnSync(process.execPath, [join(plugin, 'check/check.ts')], { cwd }).status;
+
+function runHook(event: 'PreToolUse' | 'PostToolUse', input: string, plugin = PLUGIN) {
+  const [{ command, args = [] }] = config.hooks[event][0].hooks as { command: string; args?: string[] }[];
+  assert.equal(command, 'node');
+  const placed = args.map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', plugin));
+  return spawnSync(process.execPath, placed, { input, encoding: 'utf8' });
+}
 
 export function afterWriting(cwd: string, tool_input: Record<string, string>, plugin?: string): Asked {
   const input = JSON.stringify({ cwd, tool_input, duration_ms: 60_000 });
-  const { status, stdout } = run('after-writing.ts', { input }, plugin);
+  const { status, stdout } = runHook('PostToolUse', input, plugin);
   return status === 2 ? 'stopped' : status === 0 && stdout !== '';
 }
 
 export function asksBeforeWriting(tool_input: Record<string, string>, plugin?: string) {
-  const { status, stdout } = run('before-writing.ts', { input: JSON.stringify({ tool_input }) }, plugin);
+  const { status, stdout } = runHook('PreToolUse', JSON.stringify({ tool_input }), plugin);
   assert.equal(status, 0);
   return stdout !== '';
 }

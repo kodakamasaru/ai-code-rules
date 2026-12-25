@@ -11,14 +11,13 @@ const LANGUAGES: Record<string, string[]> = {
   [Lang.Tsx]: ['.tsx'],
   [Lang.Css]: ['.css'],
 };
-const GENERATED = ':(top,exclude,attr:linguist-generated)';
 
 export const git = (folder: string, ...args: string[]) =>
   execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', stdio: 'pipe', maxBuffer: 2 ** 30 });
 export const names = (output: string) => output.split('\0').filter(Boolean);
 export const rootOf = (folder: string) => git(folder, 'rev-parse', '--show-toplevel').trimEnd();
 export const filesIn = (folder: string, ...which: string[]) => [
-  ...new Set(names(git(folder, 'ls-files', '-coz', '--full-name', ...which, GENERATED))),
+  ...new Set(names(git(folder, 'ls-files', '-coz', '--full-name', ...which))),
 ];
 
 const languageOf = (file: string) =>
@@ -41,6 +40,16 @@ export function lookAtEdit(file: string, ...texts: [before: string, after: strin
     .join('\n\n');
 }
 
+function generatedAmong(root: string, files: string[]) {
+  const answer = execFileSync('git', ['-C', root, 'check-attr', '-z', '--stdin', 'linguist-generated'], {
+    encoding: 'utf8',
+    input: files.join('\0'),
+    maxBuffer: 2 ** 30,
+  });
+  const parts = names(answer);
+  return new Set(parts.filter((_, at) => at % 3 === 0 && parts[at + 2] === 'set'));
+}
+
 const appliesTo = (rule: Written, file: string) =>
   !rule.folder && (rule.files ? rule.files.test(file) : languageOf(file) !== undefined);
 
@@ -60,7 +69,8 @@ function foldersAround(root: string, files: string[]) {
 }
 
 export function look(root: string, files: string[], rules = WRITTEN) {
-  const seen = files.filter((file) => rules.some((rule) => appliesTo(rule, file)));
+  const generated = generatedAmong(root, files);
+  const seen = files.filter((file) => !generated.has(file) && rules.some((rule) => appliesTo(rule, file)));
   const folders = foldersAround(root, files);
   const placesOf = (rule: Written) =>
     rule.folder

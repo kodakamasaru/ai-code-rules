@@ -10,6 +10,7 @@ const CASES: [name: string, files: string[], crowded: boolean][] = [
   ['9 個', NINE, true],
   ['種類の違う 9 個', [...EIGHT, 'a.json'], true],
   ['8 個と、その試験 8 個', EIGHT.flatMap((file) => [file, file.replace('.ts', '.test.ts')]), false],
+  ['8 個の画面と、その試験 8 個', EIGHT.flatMap((file) => [`${file}x`, file.replace('.ts', '.test.ts')]), false],
   ['元のファイルが無い試験を入れて 9 個', [...EIGHT, 'a.test.ts'], true],
   ['8 個とフォルダ 2 個', [...EIGHT, 'one/a.ts', 'two/a.ts'], false],
 ];
