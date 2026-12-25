@@ -45,3 +45,27 @@ test('両方あるか、調べない訳があれば通す', () => {
 test('頁を読むだけの担当は止めない', () => {
   assert.deepEqual(missingIn('この頁を読んで', 'web-fetch'), []);
 });
+
+for (const [name, prompt] of [
+  ['箇条書き', `- ${LOOKED}\n- ${RULES}`],
+  ['番号', `1. ${LOOKED}\n2. ${RULES}`],
+  ['見出し', `## ${LOOKED}\n## ${RULES}`],
+  ['字下げ', `  ${LOOKED}\n  ${RULES}`],
+  ['名前だけ太字', '**先に解いた人**：https://example.com/a\n**効いている決まり**：Node 26'],
+  ['「：」まで太字', '**先に解いた人：** https://example.com/a\n**効いている決まり：** Node 26'],
+  ['半角の「:」と、前の空白', '先に解いた人 : https://example.com/a\n効いている決まり : Node 26'],
+  ['次の行からの箇条書き', '先に解いた人：\n- https://example.com/a\n効いている決まり：\n- Node 26'],
+  ['CRLF', `作って\r\n${LOOKED}\r\n効いている決まり：\r\n- Node 26\r\n`],
+]) {
+  test(`ふつうの書き方は通す：${name}`, () => assert.deepEqual(missingIn(prompt), []));
+}
+
+for (const [name, prompt, missing] of [
+  ['決まりが空で、次に別の段落', `${LOOKED}\n効いている決まり：\n\n守りを作って`, ['効いている決まり']],
+  ['決まりが空で、すぐ次に別の行', `${LOOKED}\n効いている決まり：\n守りを作って`, ['効いている決まり']],
+  ['太字の印だけ', `${LOOKED}\n**効いている決まり：**\n\n守りを作って`, ['効いている決まり']],
+  ['訳が空', `調べない訳：\n\n${RULES}`, ['先に解いた人']],
+  ['URL が別の段落', `先に解いた人：\n\n見る頁 https://example.com/a\n${RULES}`, ['先に解いた人']],
+]) {
+  test(`空の行は、書いた事にしない：${name}`, () => assert.deepEqual(missingIn(prompt), missing));
+}
