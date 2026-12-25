@@ -1,20 +1,21 @@
 # ai-code-rules
 
-AI が書くプロジェクトで共通に使う決まり。Claude Code のプラグインと、GitHub の検査 1 つでできている。
+AI が書くプロジェクトで共通に使う決まり。Claude Code のプラグイン 2 つと、GitHub の検査 1 つでできている。
 
-| 困り事                       | 効かせる物                                                                                                    | 強さ               | 効く所             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------ |
-| 言い訳のコメント             | [表](check/rules.mjs)の 1 行目（[ast-grep](https://ast-grep.github.io/)）。JavaScript・TypeScript・CSS を見る | CI で赤            | 検査を入れた所だけ |
-| 文章だけの決まり             | [表](check/rules.mjs)の 2 行目                                                                                | 書いた直後に見直し | 検査を入れた所だけ |
-| PR の題名                    | [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request)                        | CI で赤            | 検査を入れた所だけ |
-| 調べずに別の AI に頼む       | [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                   | 頼む前に差し戻し   | 全部               |
-| 間違いを報告しただけで終わる | prompt 型フック                                                                                               | 1 回だけ差し戻し   | 全部               |
-| 日本語で返す                 | 言葉を受け取るたびに 1 行足すフック                                                                           | 毎回伝える         | 全部               |
-| 返事のたびの通知             | [replying/notified.mjs](replying/notified.mjs)                                                                | 1 回だけ差し戻し   | 全部               |
+**[code-rules](code-rules)：誰にでも効く検査**
+
+| 困り事                             | 効かせる物                                                                                                         | 強さ               | 効く所             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------ | ------------------ |
+| 言い訳のコメント                   | [表](code-rules/rules.mjs)の 1 行目（[ast-grep](https://ast-grep.github.io/)）。JavaScript・TypeScript・CSS を見る | CI で赤            | 検査を入れた所だけ |
+| 文章だけの決まり                   | [表](code-rules/rules.mjs)の 2 行目                                                                                | 書いた直後に見直し | 検査を入れた所だけ |
+| 調べずに別の AI にコードを書かせる | [prompt 型フック](https://code.claude.com/docs/en/hooks#prompt-based-hooks)                                        | 頼む前に差し戻し   | 全部               |
+| PR の題名                          | [action-semantic-pull-request](https://github.com/amannn/action-semantic-pull-request)（GitHub の検査だけ）        | CI で赤            | 検査を入れた所だけ |
+
+**[owner-replies](owner-replies)：このリポジトリの持ち主の好み。** 日本語で返す、返事のたびに iPhone へ通知する。ほかの人は入れなくてよい。
 
 ## 口座に 1 回だけ入れる
 
-[claude.ai のプラグイン](https://claude.ai/customize/plugins)で **Add > Add marketplace** に `kodakamasaru/ai-code-rules` と書き、出てきた ai-code-rules を足して、**Sync automatically** を入れる。[同じ口座でサインインした PC にもクラウドにも届く](https://code.claude.com/docs/en/plugins/loading#synced-plugins)。
+[claude.ai のプラグイン](https://claude.ai/customize/plugins)で **Add > Add marketplace** に `kodakamasaru/ai-code-rules` と書き、要る物を足して、**Sync automatically** を入れる。[同じ口座でサインインした PC にもクラウドにも届く](https://code.claude.com/docs/en/plugins/loading#synced-plugins)。
 
 ## プロジェクトに検査を入れる
 
@@ -38,4 +39,4 @@ jobs:
 
 ## 決まりを足す
 
-[check/rules.mjs](check/rules.mjs) に 1 件足す。`error` は CI も赤にし、`warning` は書いた直後に見直させるだけ。`find` は [ast-grep の決まり](https://ast-grep.github.io/reference/rule.html)、`files` はファイルの名前で見る。
+[code-rules/rules.mjs](code-rules/rules.mjs) に 1 件足す。`error` は CI も赤にし、`warning` は書いた直後に見直させるだけ。`find` は [ast-grep の決まり](https://ast-grep.github.io/reference/rule.html)、`files` はファイルの名前で見る。

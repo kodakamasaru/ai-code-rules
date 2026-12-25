@@ -26,8 +26,8 @@ jobs:
         with:
           node-version: 26
       - run: npm ci --omit=dev --ignore-scripts
-        working-directory: ai-code-rules
-      - run: node ../ai-code-rules/check/check.mjs
+        working-directory: ai-code-rules/code-rules
+      - run: node ../ai-code-rules/code-rules/check.mjs
         working-directory: project
   title:
     name: "題名は「種類: 中身」で 72 字まで"

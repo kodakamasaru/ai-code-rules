@@ -21,5 +21,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: code-rules
       - run: npm run check
       - run: npm test

@@ -6,8 +6,12 @@
   },
   "plugins": [
     {
-      "name": "ai-code-rules",
-      "source": "./"
+      "name": "code-rules",
+      "source": "./code-rules"
+    },
+    {
+      "name": "owner-replies",
+      "source": "./owner-replies"
     }
   ]
 }

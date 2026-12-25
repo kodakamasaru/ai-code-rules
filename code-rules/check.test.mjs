@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -22,7 +22,7 @@ const CASES = [
   { file: 'i.ts', text: `\uFEFF${EXCUSE}`, ci: 'red', asked: true },
   { file: 'app/[id].ts', text: EXCUSE, ci: 'red', asked: true },
   { file: 'made/a.ts', text: EXCUSE, ci: 'green', asked: false },
-  { file: 'big.ts', text: `// 仮\n${'const a = 1;\n'.repeat(330_000)}`, ci: 'red', asked: true },
+  { file: 'big.ts', text: `// 仮\nconst a = '${'x'.repeat(4_300_000)}';`, ci: 'red', asked: true },
   { file: 'utf16.ts', text: Buffer.from(`\uFEFF${EXCUSE}`, 'utf16le'), ci: 'stopped', asked: 'stopped' },
   { file: 'no-bom.ts', text: Buffer.from('// tmp', 'utf16le'), ci: 'stopped', asked: 'stopped' },
   { file: 'sjis.ts', text: Buffer.from('2f2f2089bc', 'hex'), ci: 'stopped', asked: 'stopped' },
@@ -67,14 +67,13 @@ function inProject(look) {
   });
 }
 
-const run = (script, options) =>
-  spawnSync(process.execPath, [join(import.meta.dirname, script)], { encoding: 'utf8', ...options });
+const run = (script, options, plugin = import.meta.dirname) =>
+  spawnSync(process.execPath, [join(plugin, script)], { encoding: 'utf8', ...options });
 const ci = (cwd) => run('check.mjs', { cwd }).status;
 
-function afterWriting(cwd, tool_input) {
-  const { status, stdout } = run('after-writing.mjs', {
-    input: JSON.stringify({ cwd, tool_input, duration_ms: 60_000 }),
-  });
+function afterWriting(cwd, tool_input, plugin) {
+  const input = JSON.stringify({ cwd, tool_input, duration_ms: 60_000 });
+  const { status, stdout } = run('after-writing.mjs', { input }, plugin);
   return status === 2 ? 'stopped' : status === 0 && stdout !== '';
 }
 
@@ -157,5 +156,45 @@ test('CI で決まりを使っていないプロジェクトと、git の外で�
       assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }), false);
       assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }), false);
     }
+  });
+});
+
+test('git が動かない時は、黙らずに「動かなかった」と伝える', () => {
+  inProject(({ cwd, write }) => {
+    write('a.ts', EXCUSE);
+    rmSync(join(cwd, '.git/HEAD'));
+    assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }), 'stopped');
+    assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }), 'stopped');
+  });
+});
+
+const parts = (plugin) => join(plugin, 'node_modules');
+for (const [name, cut] of [
+  ['無い', (plugin) => rmSync(parts(plugin), { recursive: true })],
+  ['空のフォルダだけの', (plugin) => rmSync(join(parts(plugin), '@ast-grep'), { recursive: true })],
+  ['途中までしか入っていない', (plugin) => rmSync(join(parts(plugin), '@ast-grep/napi/index.js'))],
+  ['中身が書きかけの', (plugin) => writeFileSync(join(parts(plugin), '@ast-grep/napi/index.js'), 'const a = {')],
+]) {
+  test(`部品が${name}写しは、使う時に自分で直る`, () => {
+    inProject((project) => {
+      inFolder(({ cwd: plugin }) => {
+        cpSync(import.meta.dirname, plugin, { recursive: true });
+        cut(plugin);
+        project.write('a.ts', EXCUSE);
+        assert.equal(afterWriting(project.cwd, { command: 'シェルで書いた' }, plugin), true);
+        assert.equal(afterWriting(project.cwd, { file_path: join(project.cwd, 'a.ts') }, plugin), true);
+      });
+    });
+  });
+}
+
+test('検査を入れていないプロジェクトでは、部品が無くても入れに行かない', () => {
+  inFolder(({ cwd, write, git }) => {
+    git('init', '--quiet');
+    write('a.ts', EXCUSE);
+    inFolder(({ cwd: plugin }) => {
+      cpSync(join(import.meta.dirname, 'after-writing.mjs'), join(plugin, 'after-writing.mjs'));
+      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, plugin), false);
+    });
   });
 });

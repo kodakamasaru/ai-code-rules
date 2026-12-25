@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '持ち主の好み。(1) 返答は日本語で書く。頼みが出力の形や言語を決めている時は、そちらに従う。(2) 最後の返事を書く前に、PushNotification を毎回 1 回呼ぶ（無ければ先に ToolSearch で select:PushNotification）。文は 1 行・200 字まで、進んだ事か、してほしい事を先に。個人の話は入れない。使えない時は何も言わずに進む。通知の事は返事に書かない。'"
+          }
+        ]
+      }
+    ]
+  }
+}
