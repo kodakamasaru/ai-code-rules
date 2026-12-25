@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import * as trial from './trial.mjs';
 
-const { AN_HOUR_AGO, copyWithSampleRule, EXIT, inFolder, inProject } = trial;
+const { AN_HOUR_AGO, EXIT, inFolder, inProject, PLUGIN } = trial;
+const SAMPLE = `export const written = [
+  { severity: 'error', find: { kind: 'comment' }, message: '赤にする見本' },
+  { severity: 'warning', files: /(AGENTS|README)\\.md$/, message: '見直させる見本' },
+];`;
+
+function copyWithSampleRule(copy) {
+  for (const part of ['check', 'package.json', 'package-lock.json', 'node_modules/@ast-grep'])
+    cpSync(join(PLUGIN, part), join(copy, part), { recursive: true });
+  mkdirSync(join(copy, 'rules/sample'), { recursive: true });
+  writeFileSync(join(copy, 'rules/sample/rule.mjs'), SAMPLE);
+}
+
 const SAMPLED = mkdtempSync(join(tmpdir(), 'ai-code-rules-'));
 copyWithSampleRule(SAMPLED);
 after(() => rmSync(SAMPLED, { recursive: true }));

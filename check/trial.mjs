@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -40,21 +40,10 @@ export function inProject(look) {
   });
 }
 
-const PLUGIN = dirname(import.meta.dirname);
-const SAMPLE = `export const written = [
-  { severity: 'error', find: { kind: 'comment' }, message: '赤にする見本' },
-  { severity: 'warning', files: /(AGENTS|README)\\.md$/, message: '見直させる見本' },
-];`;
+export const PLUGIN = dirname(import.meta.dirname);
 export const run = (script, options, plugin = PLUGIN) =>
   spawnSync(process.execPath, [join(plugin, 'check', script)], { encoding: 'utf8', ...options });
 export const ci = (cwd, plugin) => run('check.mjs', { cwd }, plugin).status;
-
-export function copyWithSampleRule(copy) {
-  for (const part of ['check', 'package.json', 'package-lock.json', 'node_modules/@ast-grep'])
-    cpSync(join(PLUGIN, part), join(copy, part), { recursive: true });
-  mkdirSync(join(copy, 'rules/sample'), { recursive: true });
-  writeFileSync(join(copy, 'rules/sample/rule.mjs'), SAMPLE);
-}
 
 export function afterWriting(cwd, tool_input, plugin) {
   const input = JSON.stringify({ cwd, tool_input, duration_ms: 60_000 });
