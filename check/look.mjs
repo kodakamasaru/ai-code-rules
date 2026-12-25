@@ -30,6 +30,19 @@ function sourceOf(root, file) {
   return parse(languageOf(file), bytes.toString()).root();
 }
 
+function split(file, text) {
+  const source = parse(languageOf(file), text).root();
+  const comments = source.findAll({ rule: { kind: 'comment' } });
+  const code = source.commitEdits(comments.map((comment) => comment.replace('')));
+  return { lines: comments.flatMap((comment) => comment.text().split('\n')).length, code: code.replace(/\s+/g, '') };
+}
+
+export function onlyDropsComments(file, before, after) {
+  if (!languageOf(file)) return false;
+  const [old, next] = [split(file, before), split(file, after)];
+  return next.lines < old.lines && next.code === old.code;
+}
+
 const appliesTo = ({ files }, file) => (files ? files.test(file) : languageOf(file) !== undefined);
 
 const placesIn = (root, file, find) =>

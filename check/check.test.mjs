@@ -10,6 +10,7 @@ const CASES = [
   { file: 'a.ts', text: EXCUSE, ci: 'red', asked: true },
   { file: 'a.js', text: 'const a = 1; /* 仮 */', ci: 'red', asked: true },
   { file: 'a.mjs', text: '#!/usr/bin/env node\nconst a = 1;', ci: 'green', asked: false },
+  { file: 'b.mjs', text: '#! 仮\nconst a = 1;', ci: 'red', asked: true },
   { file: 'a.tsx', text: 'export const A = () => <p>{/* 仮 */}</p>;', ci: 'red', asked: true },
   { file: 'a.css', text: '/* 仮 */\na { color: red }', ci: 'red', asked: true },
   { file: 'b.ts', text: '// https://example.com/why\nconst a = 1;', ci: 'green', asked: false },
@@ -85,6 +86,29 @@ for (const { file, text, ci: result, asked } of CASES) {
       assert.equal(ci(cwd), EXIT[result]);
       assert.equal(afterWriting(cwd, { file_path: join(cwd, file) }), asked);
       assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }), asked);
+    });
+  });
+}
+
+const COMMENTED = '// 番号を振る\nconst id = 1;\n/*\n * 続き\n */\nconst a = "// 文字";';
+for (const [name, old_string, new_string, asked] of [
+  ['1 行のコメントを消すだけなら、問い返す', '// 番号を振る\n', '', true],
+  ['複数行のコメントの一部を消すだけなら、問い返す', ' * 続き\n', '', true],
+  ['コメントを消して実装も直したら、黙る', '// 番号を振る\nconst id', 'const numbered', false],
+  ['コメントを出典の URL に替えたら、黙る', '// 番号を振る', '// https://a.example', false],
+  ['文字列の中の // を消したら、黙る', '// 文字', '', false],
+]) {
+  test(name, () => {
+    inProject(({ cwd, write }) => {
+      write('a.ts', COMMENTED.replaceAll('\n', '\r\n'));
+      const file_path = join(cwd, 'a.ts');
+      const asks = (tool_input) => {
+        const { status, stdout } = run('before-writing.mjs', { input: JSON.stringify({ tool_input }) });
+        assert.equal(status, 0);
+        return stdout !== '';
+      };
+      assert.equal(asks({ file_path, old_string, new_string }), asked);
+      assert.equal(asks({ file_path, content: COMMENTED.replace(old_string, new_string) }), asked);
     });
   });
 }
