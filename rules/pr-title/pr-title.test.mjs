@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-const workflow = readFileSync(new URL('../.github/workflows/rules.yml', import.meta.url), 'utf8');
+const workflow = readFileSync(new URL('../../.github/workflows/rules.yml', import.meta.url), 'utf8');
 const [, headerPattern] = workflow.match(/headerPattern: '(.+)'/);
 const [, types] = workflow.match(/types: \|\n((?: {12}\w+\n)+)/);
 const compareWithFiles = workflow.split('run: |\n').at(-1);
