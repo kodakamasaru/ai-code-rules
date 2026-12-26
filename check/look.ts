@@ -2,7 +2,7 @@ import { isUtf8 } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
-import { Lang, parse, type Rule } from '@ast-grep/napi';
+import { Lang, parse } from '@ast-grep/napi';
 import { git, names } from './project.ts';
 import { EDITED, WRITTEN, type Written } from './rules.ts';
 
@@ -75,8 +75,8 @@ function foldersAround(root: string, files: string[]) {
 }
 
 export function look(root: string, files: string[], rules = WRITTEN) {
-  const generated = generatedAmong(root, files);
-  const seen = files.filter((file) => !generated.has(file) && rules.some((rule) => appliesTo(rule, file)));
+  const generatedCode = generatedAmong(root, files.filter(languageOf));
+  const seen = files.filter((file) => !generatedCode.has(file) && rules.some((rule) => appliesTo(rule, file)));
   const folders = foldersAround(root, files);
   const placesOf = (rule: Written) =>
     rule.folder
