@@ -1,4 +1,4 @@
-import type { SgNode } from '@ast-grep/napi';
+import type { Node } from 'web-tree-sitter';
 import type { Edited, Written } from '../../check/rules.ts';
 
 const INSTEAD = `- コードがすでに同じことを言っているなら、消すだけでよい
@@ -12,13 +12,15 @@ const COMMENTS_DROPPED = `コメントを消すだけの編集になっている
 ${INSTEAD}
 消すだけでよいと決めたら、どの名前や構造が同じことを言っているかを答えに書く。`;
 
-function split(source: SgNode) {
-  const comments = source.findAll({ rule: { kind: 'comment' } });
-  const code = source.commitEdits(comments.map((comment) => comment.replace('')));
-  return { lines: comments.flatMap((comment) => comment.text().split('\n')).length, code: code.replace(/\s+/g, '') };
+function split(source: Node) {
+  const comments = source.descendantsOfType('comment');
+  const edges = comments.flatMap(({ startIndex, endIndex }) => [startIndex, endIndex]);
+  const pieces = [source.startIndex, ...edges].map((at) => at - source.startIndex);
+  const code = pieces.map((from, at) => (at % 2 ? '' : source.text.slice(from, pieces[at + 1]))).join('');
+  return { lines: comments.flatMap((comment) => comment.text.split('\n')).length, code: code.replace(/\s+/g, '') };
 }
 
-function onlyDropsComments(before: SgNode, after: SgNode) {
+function onlyDropsComments(before: Node, after: Node) {
   const [old, next] = [split(before), split(after)];
   return next.lines < old.lines && next.code === old.code;
 }
@@ -28,13 +30,13 @@ export const edited: Edited[] = [{ find: onlyDropsComments, message: COMMENTS_DR
 export const written: Written[] = [
   {
     severity: 'error',
-    find: { kind: 'comment', not: { regex: String.raw`^(//|/\*+)(\s|\*)*(https?://[!-~]+(\s|\*)*)+/?$` } },
+    find: { kind: 'comment', except: /^\/[/*][\s*]*(https?:\/\/[!-~]+(?![!-~])[\s*]*)+\/?$/ },
     message: COMMENT,
   },
   {
     severity: 'error',
     files: /\.[cm]?[jt]sx?$/i,
-    find: { kind: 'hash_bang_line', not: { regex: '^#!/usr/bin/env node\\s*$' } },
+    find: { kind: 'hash_bang_line', except: /^#!\/usr\/bin\/env node\s*$/ },
     message: COMMENT,
   },
 ];

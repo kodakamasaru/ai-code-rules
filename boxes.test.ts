@@ -7,9 +7,9 @@ import { git, names } from './check/project.ts';
 import type { RuleFile } from './check/rules.ts';
 
 test('コードはフォルダの中にあり、同じフォルダに試験もある', () => {
-  const files = names(git(import.meta.dirname, 'ls-files', '-coz', '--exclude-standard')).filter(
-    (file) => /\.[cm]?[jt]sx?$/i.test(file) && existsSync(join(import.meta.dirname, file)),
-  );
+  const files = names(
+    git(import.meta.dirname, 'ls-files', '-coz', '--exclude-standard', '--', ':(exclude,attr:linguist-generated)'),
+  ).filter((file) => /\.[cm]?[jt]sx?$/i.test(file) && existsSync(join(import.meta.dirname, file)));
   const isTest = (file: string) => /\.test\.\w+$/.test(file);
   const tested = new Set(files.filter(isTest).map(dirname));
   const code = files.filter((file) => !isTest(file));
@@ -48,7 +48,7 @@ for (const name of RULES) {
 }
 
 test('流す側に、決まりそのものを書かない', () => {
-  const runners = inRepo('check/*').filter((file) => !file.endsWith('.test.ts'));
+  const runners = inRepo('check/**/*.ts').filter((file) => !file.endsWith('.test.ts'));
   assert.deepEqual(
     runners.filter((file) => /\b(severity|message):/.test(stripTypeScriptTypes(read(file)))),
     [],

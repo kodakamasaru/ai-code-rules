@@ -36,4 +36,5 @@ jobs:
         with:
           node-version: 24
       - run: node cloud/setup.ts
-      - run: /usr/local/bin/node --test rules/no-direct-push/no-direct-push.test.ts
+      - run: node --version | grep -F v26.
+      - run: node --test rules/no-direct-push/no-direct-push.test.ts
