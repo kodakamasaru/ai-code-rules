@@ -2,7 +2,7 @@
 
 ## これは何か
 
-AI が書くプロジェクトで共通に使う決まり。Claude Code のプラグイン 1 つと、GitHub の検査 1 つでできている。公開しているのは、公開の iacview の CI から読むため。
+AI が書くプロジェクトで共通に使う決まり。公開しているのは、公開の iacview の CI から読むため。
 
 止めるのはうっかりで、わざと避ける道は残る。main を確実に守るのは [GitHub のルールセット](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)。
 
@@ -10,7 +10,7 @@ AI が書くプロジェクトで共通に使う決まり。Claude Code のプ�
 
 **口座に 1 回だけ入れる**：[claude.ai のプラグイン](https://claude.ai/customize/plugins)で **Add > Add marketplace** に `kodakamasaru/ai-code-rules` と書き、出てきた ai-code-rules を足して、**Sync automatically** を入れる。[PC にもクラウドにも届く](https://code.claude.com/docs/en/plugins/loading#synced-plugins)。
 
-**プロジェクトに検査を入れる**：`.github/workflows/rules.yml` に置く。これがあると、書いた直後の見直しも働き始める。
+**プロジェクトに検査を入れる**：`.github/workflows/rules.yml` に置く。
 
 ```yaml
 on:
