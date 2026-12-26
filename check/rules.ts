@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Rule, SgNode } from '@ast-grep/napi';
 
-type InFile = { files?: RegExp; find?: Rule; folder?: undefined };
-type InFolder = { folder: (names: string[]) => boolean };
+type LinesIn = (text: string) => number[];
+type InFile = { folder?: undefined } & ({ files?: RegExp; find?: Rule } | { files: RegExp; find: LinesIn });
+type InFolder = { folder: (names: string[]) => boolean; find?: undefined };
 export type Written = { severity: 'error' | 'warning'; message: string } & (InFile | InFolder);
 export type Edited = { find: (before: SgNode, after: SgNode) => boolean; message: string };
 export type RuleFile = { written?: Written[]; edited?: Edited[] };
