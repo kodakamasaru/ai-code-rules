@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { commandsIn, decide, readCall } from '../../check/command.ts';
+import { commandsIn, decide, readCall } from './command.ts';
 import { git, NO_COMMIT, projectAround } from '../../check/project.ts';
 import { isInstalled, namesAdded, registryName, withoutOwn } from './names.ts';
 import { lookUp } from './npm.ts';
@@ -29,8 +29,9 @@ const starterOf = (
     [scope, ['create', name].filter(Boolean).join('-')].filter(Boolean).join('/'),
   );
 
-function asked([program, ...words]: string[]) {
-  const tool = program.match(/(?:^|[\\/])(p?np[mx])(?:\.cmd|\.exe)?$/)?.[1];
+function asked([program, ...words]: string[]): { adds: boolean; names: string[] } {
+  if (/(?:^|[\\/])corepack(?:\.cmd)?$/.test(program) && words.length) return asked(words);
+  const tool = program.match(/(?:^|[\\/])(p?np[mx])(?:\.cmd|\.exe|@.+)?$/)?.[1];
   if (tool?.endsWith('x')) return { adds: false, names: askedToRun(words) };
   const at = words.findIndex((word) => VERBS.includes(word));
   const [verb, ...rest] = at < 0 ? [''] : words.slice(at);
