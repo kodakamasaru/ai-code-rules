@@ -54,7 +54,6 @@
             "command": "node",
             "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/rules/no-direct-push/hook.ts"],
             "if": "Bash(git *push*)",
-            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -62,7 +61,6 @@
             "command": "node",
             "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/rules/unknown-packages/hook.ts"],
             "if": "Bash(*npm*)",
-            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -70,7 +68,6 @@
             "command": "node",
             "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/rules/unknown-packages/hook.ts"],
             "if": "Bash(*npx*)",
-            "timeout": 30,
             "onFailure": "block"
           }
         ]
@@ -83,7 +80,6 @@
             "command": "node",
             "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/rules/no-direct-push/hook.ts"],
             "if": "PowerShell(git *push*)",
-            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -91,7 +87,6 @@
             "command": "node",
             "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/rules/unknown-packages/hook.ts"],
             "if": "PowerShell(*npm*)",
-            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -99,7 +94,6 @@
             "command": "node",
             "args": ["--experimental-strip-types", "${CLAUDE_PLUGIN_ROOT}/rules/unknown-packages/hook.ts"],
             "if": "PowerShell(*npx*)",
-            "timeout": 30,
             "onFailure": "block"
           }
         ]

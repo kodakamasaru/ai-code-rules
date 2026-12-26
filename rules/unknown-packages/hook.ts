@@ -4,18 +4,11 @@ import { git, NO_COMMIT, projectAround } from '../../check/project.ts';
 import { isInstalled, namesAdded, registryName } from './names.ts';
 import { lookUp } from './npm.ts';
 
-const VERBS: Record<string, 'run' | 'add' | 'create' | 'other'> = {
-  exec: 'run',
-  x: 'run',
-  dlx: 'run',
-  i: 'add',
-  install: 'add',
-  add: 'add',
-  create: 'create',
-  init: 'create',
-  run: 'other',
-  test: 'other',
-};
+const RUN = ['exec', 'x', 'dlx'];
+const ADD = ['i', 'install', 'add'];
+const CREATE = ['create', 'init'];
+const TAKES_OTHER_WORDS = ['run', 'test'];
+const VERBS = [...RUN, ...ADD, ...CREATE, ...TAKES_OTHER_WORDS];
 
 const { cwd, tool_input } = readCall();
 const commands = commandsIn(tool_input.command).map((command) => command.split(/\s+/));
@@ -31,16 +24,15 @@ function askedToRun(words: string[]) {
 
 function asked([program, ...words]: string[]) {
   const tool = program.match(/(?:^|[\\/])(p?np[mx])(?:\.cmd|\.exe)?$/)?.[1];
-  if (!tool) return { adds: false, names: [] };
-  if (tool.endsWith('x')) return { adds: false, names: askedToRun(words) };
-  const at = words.findIndex((word) => Object.hasOwn(VERBS, word));
-  const rest = words.slice(at + 1);
-  const verb = at < 0 || (tool === 'pnpm' && words[at] === 'exec') ? 'other' : VERBS[words[at]];
-  if (verb === 'run') return { adds: false, names: askedToRun(rest) };
-  const plain = rest.filter((word) => !word.startsWith('-'));
-  if (verb === 'create')
-    return { adds: false, names: plain.slice(0, 1).map((name) => name.replace(/^(?!@)/, 'create-')) };
-  return verb === 'add' ? { adds: true, names: plain } : { adds: false, names: [] };
+  if (tool?.endsWith('x')) return { adds: false, names: askedToRun(words) };
+  const at = words.findIndex((word) => VERBS.includes(word));
+  const [verb, ...rest] = at < 0 ? [''] : words.slice(at);
+  const names = rest.filter((word) => !word.startsWith('-'));
+  if (!tool || (tool === 'pnpm' && verb === 'exec')) return { adds: false, names: [] };
+  if (RUN.includes(verb)) return { adds: false, names: askedToRun(rest) };
+  if (CREATE.includes(verb))
+    return { adds: false, names: names.slice(0, 1).map((name) => name.replace(/^(?!@)/, 'create-')) };
+  return ADD.includes(verb) ? { adds: true, names } : { adds: false, names: [] };
 }
 
 const requests = commands.map(asked);

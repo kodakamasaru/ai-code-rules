@@ -1,7 +1,7 @@
 type Found = { package: { name: string }; downloads: { weekly: number } };
 type Used = [name: string, weekly: number];
-type Verdict = 'known' | 'rare' | 'lookalike' | 'missing' | 'unverified';
-export type Seen = { name: string; verdict: Verdict; facts: string };
+type Verdict = 'known' | 'rare' | 'suspicious' | 'unverified';
+export type Seen = { verdict: Verdict; facts: string };
 
 const POPULAR_WEEKLY = 15_000; // https://ldklab.github.io/assets/papers/nss20-typogard.pdf
 const FAR_MORE = 10;
@@ -80,8 +80,8 @@ async function lookCloser(name: string, found: Used[], weekly?: number): Promise
     `- 使われている数：${times(weekly)}`,
     `- そっくりで桁違いに使われている名前：${similar instanceof Error ? `確かめられなかった（${similar.message}）` : similar.join('、') || '無い'}`,
   ].join('\n');
-  if (!latest) return { name, verdict: 'missing', facts };
-  return { name, verdict: Array.isArray(similar) && similar.length ? 'lookalike' : 'rare', facts };
+  const suspicious = !latest || (Array.isArray(similar) && similar.length);
+  return { verdict: suspicious ? 'suspicious' : 'rare', facts };
 }
 
 export async function lookUp(name: string): Promise<Seen> {
@@ -89,9 +89,9 @@ export async function lookUp(name: string): Promise<Seen> {
     const found = await search(name);
     const listed = found.find(([each]) => each === name)?.[1];
     const weekly = listed ?? (await countOf(name).catch(() => undefined));
-    if (weekly !== undefined && weekly >= POPULAR_WEEKLY) return { name, verdict: 'known', facts: '' };
+    if (weekly !== undefined && weekly >= POPULAR_WEEKLY) return { verdict: 'known', facts: '' };
     return await lookCloser(name, found, weekly);
   } catch (error) {
-    return { name, verdict: 'unverified', facts: `${name}\n- 確かめられなかった：${(error as Error).message}` };
+    return { verdict: 'unverified', facts: `${name}\n- 確かめられなかった：${(error as Error).message}` };
   }
 }

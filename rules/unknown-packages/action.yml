@@ -6,6 +6,3 @@ runs:
     - run: node "$GITHUB_ACTION_PATH/pull-request.ts"
       shell: bash
       working-directory: project
-      env:
-        BASE: HEAD^1
-        BODY: ${{ github.event.pull_request.body }}

@@ -4,9 +4,16 @@ import { readFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import config from '../../hooks/hooks.json' with { type: 'json' };
-import { inFolder, PLUGIN, type Project, runRule } from '../../check/trial.ts';
+import { inFolder, PLUGIN, type Project, runHook } from '../../check/trial.ts';
 
-const WEEKLY = { chalk: 600_000_000, chalkk: 4, 'ast-grep': 8_220, '@ast-grep/cli': 3_700_000, 'rare-one': 120 };
+const WEEKLY = {
+  chalk: 600_000_000,
+  chalkk: 4,
+  'ast-grep': 8_220,
+  '@ast-grep/cli': 3_700_000,
+  'rare-one': 120,
+  'rare-two': 95,
+};
 
 function fakeNpm(weekly: Record<string, number>, state: string) {
   const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -58,8 +65,8 @@ function inNpmProject(look: (project: Project) => void) {
 }
 
 function answerTo(cwd: string, command: string, state = 'up') {
-  const { status, stdout, stderr } = runRule(
-    'unknown-packages/hook.ts',
+  const { status, stdout, stderr } = runHook(
+    'rules/unknown-packages/hook.ts',
     { cwd, tool_input: { command } },
     withNpm(state),
   );
@@ -143,37 +150,38 @@ test('package.json に書いてから名前なしで入れても止まる', () =
 
 const action = readFileSync(join(import.meta.dirname, 'action.yml'), 'utf8');
 const command = action.match(/run: (.+)/)?.[1];
-const BASE = action.match(/BASE: (.+)/)?.[1];
 
-function onPullRequest(added: Record<string, string>, BODY = '', state = 'up') {
+function onPullRequest(added: Record<string, string>, state: string) {
   let result = { status: null as number | null, stdout: '' };
   inNpmProject(({ cwd, write, commit }) => {
     write('app/package.json', JSON.stringify({ dependencies: added }));
     commit();
-    assert.ok(command && BASE);
+    assert.ok(command);
     const PATH = `${dirname(process.execPath)}${delimiter}${process.env.PATH}`;
-    const env = { ...process.env, PATH, GITHUB_ACTION_PATH: import.meta.dirname, BASE, BODY, ...withNpm(state) };
+    const env = { ...process.env, PATH, GITHUB_ACTION_PATH: import.meta.dirname, ...withNpm(state) };
     result = spawnSync('bash', ['-c', command], { cwd, env, encoding: 'utf8' });
   });
   return result;
 }
 
-const PULLS: [added: Record<string, string>, body: string, state: string, status: number][] = [
-  [{ chalk: '5' }, '', 'up', 0],
-  [{ 'rare-one': '1' }, '', 'up', 0],
-  [{ chalkk: '1' }, '', 'up', 1],
-  [{ 'ast-grep': '1' }, '', 'up', 1],
-  [{ 'ast-grep': '1' }, 'https://www.npmjs.com/package/ast-grep でよいと聞いた', 'up', 0],
-  [{ 'ast-grep': '1' }, 'https://www.npmjs.com/package/ast-grep-2', 'up', 1],
-  [{ 'not-in-npm': '1' }, 'https://www.npmjs.com/package/not-in-npm', 'up', 1],
-  [{ chalk: '5' }, '', 'offline', 2],
-  [{ chalk: '5' }, 'https://www.npmjs.com/package/chalk', 'offline', 2],
+const PULLS: [name: string, state: string, status: number, facts?: RegExp][] = [
+  ['chalk', 'up', 0],
+  ['rare-one', 'up', 0],
+  ['rare-two', 'up', 1, /出どころ：.*rare-two\.git\n.*週 95 回\n.*：無い/],
+  ['chalkk', 'up', 1, /出どころ：.*chalkk\.git\n.*週 4 回\n.*：chalk（週 600,000,000 回）/],
+  ['ast-grep', 'up', 1, /週 8,220 回\n.*：@ast-grep\/cli/],
+  ['not-in-npm', 'up', 1, /npm に無い名前/],
+  ['chalk', 'offline', 2, /確かめられなかった：registry\.npmjs\.org/],
 ];
-for (const [added, body, state, status] of PULLS) {
-  test(`PR で ${Object.keys(added)} を足すと${body && '、本文に頁があれば'} ${status}（npm は ${state}）`, () => {
-    const result = onPullRequest(added, body, state);
+for (const [name, state, status, facts] of PULLS) {
+  test(`PR の ${name} は ${status} で終わり、見て決める事が 1 つの赤に全部出る（npm は ${state}）`, () => {
+    const result = onPullRequest({ [name]: '1' }, state);
     assert.equal(result.status, status, result.stdout);
-    if (status) assert.match(result.stdout, new RegExp(`::error::[^]*${Object.keys(added)}\n- `));
+    if (!facts) return;
+    const [error, ...others] = result.stdout.trimEnd().split('\n');
+    assert.match(error, /^::error::/);
+    assert.deepEqual(others, []);
+    assert.match(decodeURIComponent(error), facts);
   });
 }
 
@@ -181,7 +189,7 @@ test('会話の始めに渡す設定を、npm と pnpm が読む', () => {
   inFolder(({ cwd, write }) => {
     write('session.env', '');
     const shell = config.hooks.SessionStart[0].hooks.find(({ command }) =>
-      command.includes('unknown-packages/session.env'),
+      command.includes('rules/unknown-packages/session.env'),
     );
     assert.ok(shell);
     const env = { ...process.env, CLAUDE_PLUGIN_ROOT: PLUGIN, CLAUDE_ENV_FILE: join(cwd, 'session.env') };

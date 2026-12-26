@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { inFolder, type Project, runRule } from '../../check/trial.ts';
+import { inFolder, type Project, runHook } from '../../check/trial.ts';
 
 const STOPPED = /main への直接 push を止めた/;
 
@@ -21,7 +21,7 @@ function inBranch(branch: string, look: (project: Project) => void) {
 function bashInSession({ cwd, write }: Project, command: string, env: Record<string, string> = {}) {
   write('session.env', '');
   const file = join(cwd, 'session.env');
-  assert.equal(runRule('no-direct-push/session.ts', {}, { ...env, CLAUDE_ENV_FILE: file }).status, 0);
+  assert.equal(runHook('rules/no-direct-push/session.ts', {}, { ...env, CLAUDE_ENV_FILE: file }).status, 0);
   return spawnSync('bash', ['-c', `${readFileSync(file, 'utf8')}\n${command}`], {
     cwd,
     encoding: 'utf8',
@@ -69,7 +69,7 @@ test('PowerShell にも渡る形：1 行に代入 1 つで、値に / と \\ が
 });
 
 test('git に渡す場所が無ければ、黙らずに失敗する', () => {
-  const { status, stderr } = runRule('no-direct-push/session.ts', {}, { CLAUDE_ENV_FILE: '' });
+  const { status, stderr } = runHook('rules/no-direct-push/session.ts', {}, { CLAUDE_ENV_FILE: '' });
   assert.notEqual(status, 0);
   assert.match(stderr, /渡せない/);
 });
@@ -93,7 +93,7 @@ const READ_FROM_TEXT: [branch: string, command: string, stopped: boolean][] = [
 for (const [branch, command, stopped] of READ_FROM_TEXT) {
   test(`${branch} で「${command}」は、コマンドの文で${stopped ? '止まる' : '通る'}`, () => {
     inBranch(branch, ({ cwd }) => {
-      const { status, stdout } = runRule('no-direct-push/hook.ts', { cwd, tool_input: { command } });
+      const { status, stdout } = runHook('rules/no-direct-push/hook.ts', { cwd, tool_input: { command } });
       assert.equal(status, 0);
       assert.equal(stdout.includes('"deny"') && STOPPED.test(stdout), stopped);
     });

@@ -1,21 +1,15 @@
-import { projectAround } from '../../check/project.ts';
 import { namesAdded } from './names.ts';
 import { lookUp } from './npm.ts';
 
-const { BASE = '', BODY = '' } = process.env;
-const linked = new Set([...BODY.matchAll(/https:\/\/www\.npmjs\.com\/package\/([@\w./~-]+)/g)].map(([, name]) => name));
+const asOneMessage = (text: string) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A'); // https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts
 
 try {
-  const root = projectAround(process.cwd());
-  if (!root) throw new Error('リポジトリの中ではない');
-  const added = [...new Set(namesAdded(root, BASE))];
-  const seen = await Promise.all(added.map(lookUp));
-  const doubtful = seen.filter(
-    ({ name, verdict }) => verdict !== 'known' && !(['rare', 'lookalike'].includes(verdict) && linked.has(name)),
-  );
+  const added = [...new Set(namesAdded(process.cwd(), 'HEAD^1'))];
+  const doubtful = (await Promise.all(added.map(lookUp))).filter(({ verdict }) => verdict !== 'known');
+  const facts = doubtful.map((seen) => seen.facts).join('\n\n');
   if (doubtful.length)
     console.log(
-      `::error::確かめが要る部品が足されている\n${doubtful.map(({ facts }) => facts).join('\n\n')}\n\nこの名前でよいと持ち主が言ったら、PR の本文に https://www.npmjs.com/package/<名前> を書く。npm に無い名前と、確かめられなかった名前は、書いても通らない。`,
+      `::error::${asOneMessage(`持ち主の確かめが要る部品が足されている。出どころ・使われている数・似た名前と、https://www.npmjs.com/package/<名前> の頁を見て、入れてよいかを決める。よければ、持ち主が赤のままマージする。「確かめられなかった」だけの時は、流し直す。\n\n${facts}`)}`,
     );
   else console.log(`足された名前は ${added.length} 個。問題なし`);
   process.exitCode = doubtful.some(({ verdict }) => verdict === 'unverified') ? 2 : doubtful.length ? 1 : 0;
