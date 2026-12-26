@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { commandsIn, decide, readCall } from '../../check/command.ts';
+import { commandsIn, decide, readCall } from './command.ts';
 import { git, NO_COMMIT, projectAround } from '../../check/project.ts';
 import { isInstalled, namesAdded, registryName, withoutOwn } from './names.ts';
 import { lookUp } from './npm.ts';

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { inFolder, type Project, runHook } from '../../check/trial.ts';
 
+const HOOK = 'rules/no-direct-push/hook.ts';
 const STOPPED = /main への直接 push を止めた/;
 
 function inBranch(branch: string, look: (project: Project) => void) {
@@ -12,8 +13,12 @@ function inBranch(branch: string, look: (project: Project) => void) {
     project.git('init', '--quiet', '--initial-branch', branch);
     project.git('init', '--quiet', '--bare', 'far.git');
     project.write('a.txt', 'a');
-    project.write('.gitignore', 'far.git');
+    project.write('.gitignore', 'far.git\ntree');
     project.commit();
+    project.git('remote', 'add', 'far', join(project.cwd, 'far.git'));
+    project.git('config', 'remote.pushDefault', 'far');
+    project.git('config', 'push.default', 'current');
+    project.git('worktree', 'add', '--quiet', '-b', 'feat/tree', 'tree');
     look(project);
   });
 }
@@ -21,7 +26,7 @@ function inBranch(branch: string, look: (project: Project) => void) {
 function bashInSession({ cwd, write }: Project, command: string, env: Record<string, string> = {}) {
   write('session.env', '');
   const file = join(cwd, 'session.env');
-  assert.equal(runHook('rules/no-direct-push/session.ts', {}, { ...env, CLAUDE_ENV_FILE: file }).status, 0);
+  assert.equal(runHook(HOOK, {}, { ...env, CLAUDE_ENV_FILE: file }).status, 0);
   return spawnSync('bash', ['-c', `${readFileSync(file, 'utf8')}\n${command}`], {
     cwd,
     encoding: 'utf8',
@@ -29,17 +34,24 @@ function bashInSession({ cwd, write }: Project, command: string, env: Record<str
   });
 }
 
-const ASKED_OF_GIT: [branch: string, command: string, stopped: boolean][] = [
+const PUSHES: [branch: string, command: string, stopped: boolean][] = [
   ['main', 'git push ./far.git main', true],
   ['main', 'git push ./far.git HEAD', true],
+  ['main', 'git push', true],
+  ['main', 'cd tree && git push far HEAD:main', true],
   ['work', 'git push ./far.git work:main', true],
   ['work', 'b=main; git push ./far.git work:$b', true],
+  ['main', 'cd tree && git push', false],
+  ['main', 'cd tree && git push far HEAD', false],
+  ['main', 'git -C tree push -u far HEAD', false],
+  ['main', 'git push far main:work', false],
+  ['work', 'git push', false],
   ['work', 'git push ./far.git work', false],
   ['work', 'git push ./far.git work:main-2', false],
   ['work', 'git push ./far.git work:feat/main', false],
 ];
-for (const [branch, command, stopped] of ASKED_OF_GIT) {
-  test(`${branch} で「${command}」は、git が${stopped ? '止める' : '通す'}`, () => {
+for (const [branch, command, stopped] of PUSHES) {
+  test(`${branch} で「${command}」は${stopped ? '止まる' : '通る'}`, () => {
     inBranch(branch, (project) => {
       const { status, stderr } = bashInSession(project, command);
       assert.equal(status !== 0, stopped, stderr);
@@ -69,33 +81,18 @@ test('PowerShell にも渡る形：1 行に代入 1 つで、値に / と \\ が
 });
 
 test('git に渡す場所が無ければ、黙らずに失敗する', () => {
-  const { status, stderr } = runHook('rules/no-direct-push/session.ts', {}, { CLAUDE_ENV_FILE: '' });
+  const { status, stderr } = runHook(HOOK, {}, { CLAUDE_ENV_FILE: '' });
   assert.notEqual(status, 0);
   assert.match(stderr, /渡せない/);
 });
 
-const READ_FROM_TEXT: [branch: string, command: string, stopped: boolean][] = [
-  ['work', 'git push origin main', true],
-  ['work', 'git push origin HEAD:main', true],
-  ['work', 'git push origin +work:refs/heads/main', true],
-  ['work', 'git push origin --delete main', true],
-  ['work', 'git commit -m "a" && git -C . push -u origin main', true],
-  ['main', 'git push', true],
-  ['main', 'git push origin HEAD', true],
-  ['work', 'git push', false],
-  ['work', 'git push -u origin HEAD', false],
-  ['main', 'git push origin main:work', false],
-  ['work', 'git push origin main-2', false],
-  ['work', 'git commit -m "git push origin main"', false],
-  ['work', "cat > a.md <<'END'\ngit push origin main\nEND", false],
-  ['work', 'git stash push -m main', false],
-];
-for (const [branch, command, stopped] of READ_FROM_TEXT) {
-  test(`${branch} で「${command}」は、コマンドの文で${stopped ? '止まる' : '通る'}`, () => {
-    inBranch(branch, ({ cwd }) => {
-      const { status, stdout } = runHook('rules/no-direct-push/hook.ts', { cwd, tool_input: { command } });
-      assert.equal(status, 0);
-      assert.equal(stdout.includes('"deny"') && STOPPED.test(stdout), stopped);
-    });
+test('git が見張りを動かせない時は、どうするかを 1 行で伝え、動かせる時は黙る', () => {
+  inFolder(({ cwd, write }) => {
+    write('empty/a.txt', '');
+    const said = (env: Record<string, string>) =>
+      runHook(HOOK, {}, { ...env, CLAUDE_ENV_FILE: join(cwd, 'session.env') }).stdout;
+    const path = Object.keys(process.env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
+    assert.equal(said({}), '');
+    assert.match(said({ [path]: join(cwd, 'empty') }), /^この git は古く.*枝を作って PR を出す。\n$/);
   });
-}
+});

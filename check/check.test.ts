@@ -181,8 +181,11 @@ for (const [name, cut] of CUTS) {
   test(`部品が${name}写しは、使う時に自分で直る`, () => {
     inProject(({ cwd, write }) => {
       withCopy((copy) => {
-        cut(copy);
         write('a.ts', EXCUSE);
+        cut(copy);
+        const edit = { file_path: join(cwd, 'a.ts'), old_string: '1', new_string: '2' };
+        assert.equal(trial.asksBeforeWriting(edit, copy), true);
+        cut(copy);
         assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }, copy), true);
         assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), true);
       });
@@ -190,15 +193,37 @@ for (const [name, cut] of CUTS) {
   });
 }
 
-test('決めた版でない Node では、黙らずに「動かなかった」と伝える', () => {
-  inProject(({ cwd, write }) => {
-    withCopy((copy) => {
-      writeFileSync(join(copy, 'package.json'), JSON.stringify({ type: 'module', engines: { node: '1' } }));
-      write('a.ts', EXCUSE);
-      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), 'stopped');
+const SPOILED: [string, RegExp, (copy: string) => void][] = [
+  [
+    '決めた版でない Node',
+    /Node 1 が要る/,
+    (copy) => writeFileSync(join(copy, 'package.json'), JSON.stringify({ type: 'module', engines: { node: '1' } })),
+  ],
+  [
+    '部品を入れられない所',
+    /部品が入らない/,
+    (copy) => {
+      rmSync(join(copy, 'node_modules'), { recursive: true });
+      rmSync(join(copy, 'package-lock.json'));
+    },
+  ],
+];
+for (const [place, fix, spoil] of SPOILED) {
+  test(`${place}では、直し方を 1 回だけ、1 行で伝える`, () => {
+    inProject(({ cwd, write }) => {
+      withCopy((copy) => {
+        spoil(copy);
+        write('a.ts', EXCUSE);
+        const file_path = join(cwd, 'a.ts');
+        const said = trial.saidBeforeWriting({ file_path, old_string: '1', new_string: '2' }, copy);
+        assert.match(said, fix);
+        assert.doesNotMatch(said, /\n|Error/);
+        assert.equal(trial.saidAfterWriting(cwd, { file_path }, copy), '');
+        assert.equal(trial.saidAfterWriting(cwd, { command: 'シェルで書いた' }, copy), '');
+      });
     });
   });
-});
+}
 
 test('検査を入れていないプロジェクトでは、部品が無くても入れに行かない', () => {
   inFolder(({ cwd, write, git }) => {
