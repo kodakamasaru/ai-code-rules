@@ -2,7 +2,7 @@ import { isUtf8 } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
-import { Lang, parse, type Rule } from '@ast-grep/napi';
+import { Lang, parse } from '@ast-grep/napi';
 import { git, names } from './project.ts';
 import { EDITED, WRITTEN, type Written } from './rules.ts';
 
@@ -21,12 +21,16 @@ export const filesIn = (folder: string, ...which: string[]) => [
 const languageOf = (file: string) =>
   Object.keys(LANGUAGES).find((name) => LANGUAGES[name].includes(extname(file).toLowerCase()));
 
+function textOf(root: string, file: string) {
+  const bytes = readFileSync(join(root, file));
+  if (!isUtf8(bytes) || bytes.includes(0)) throw new Error(`${file} を UTF-8 の文章として読めない`);
+  return bytes.toString();
+}
+
 function sourceOf(root: string, file: string) {
   const language = languageOf(file);
   if (!language) throw new Error(`${file} を読む道具が無い`);
-  const bytes = readFileSync(join(root, file));
-  if (!isUtf8(bytes) || bytes.includes(0)) throw new Error(`${file} を UTF-8 の文章として読めない`);
-  return parse(language, bytes.toString()).root();
+  return parse(language, textOf(root, file)).root();
 }
 
 export function lookAtEdit(file: string, ...texts: [before: string, after: string]) {
@@ -51,12 +55,16 @@ function generatedAmong(root: string, files: string[]) {
 const appliesTo = (rule: Written, file: string) =>
   !rule.folder && (rule.files ? rule.files.test(file) : languageOf(file) !== undefined);
 
-const placesIn = (root: string, file: string, find?: Rule) =>
-  find
-    ? sourceOf(root, file)
-        .findAll({ rule: find })
-        .map((node) => `${file}:${node.range().start.line + 1}`)
-    : [file];
+function placesIn(root: string, file: string, find: Written['find']) {
+  if (!find) return [file];
+  const lines =
+    typeof find === 'function'
+      ? find(textOf(root, file))
+      : sourceOf(root, file)
+          .findAll({ rule: find })
+          .map((node) => node.range().start.line + 1);
+  return lines.map((line) => `${file}:${line}`);
+}
 
 function foldersAround(root: string, files: string[]) {
   const folders = new Set(files.map((file) => dirname(file)));
@@ -67,8 +75,8 @@ function foldersAround(root: string, files: string[]) {
 }
 
 export function look(root: string, files: string[], rules = WRITTEN) {
-  const generated = generatedAmong(root, files);
-  const seen = files.filter((file) => !generated.has(file) && rules.some((rule) => appliesTo(rule, file)));
+  const generatedCode = generatedAmong(root, files.filter(languageOf));
+  const seen = files.filter((file) => !generatedCode.has(file) && rules.some((rule) => appliesTo(rule, file)));
   const folders = foldersAround(root, files);
   const placesOf = (rule: Written) =>
     rule.folder
