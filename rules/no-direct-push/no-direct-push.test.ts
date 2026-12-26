@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { inFolder, type Project, runHook } from '../../check/trial.ts';
+import { inFolder, PLUGIN, type Project, runHook } from '../../check/trial.ts';
 
 const HOOK = 'rules/no-direct-push/hook.ts';
 const STOPPED = /main への直接 push を止めた/;
@@ -86,13 +86,41 @@ test('git に渡す場所が無ければ、黙らずに失敗する', () => {
   assert.match(stderr, /渡せない/);
 });
 
-test('git が見張りを動かせない時は、どうするかを 1 行で伝え、動かせる時は黙る', () => {
-  inFolder(({ cwd, write }) => {
-    write('empty/a.txt', '');
-    const said = (env: Record<string, string>) =>
-      runHook(HOOK, {}, { ...env, CLAUDE_ENV_FILE: join(cwd, 'session.env') }).stdout;
-    const path = Object.keys(process.env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
-    assert.equal(said({}), '');
-    assert.match(said({ [path]: join(cwd, 'empty') }), /^この git は古く.*枝を作って PR を出す。\n$/);
+const answering = (version: string) => {
+  const mock = `import child from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+child.spawnSync = () => (${JSON.stringify({ stdout: version })});
+syncBuiltinESMExports();`;
+  return { NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(mock)}` };
+};
+
+const VERSIONS: [version: string, told: boolean][] = [
+  ['git version 2.43.0', true],
+  ['git version 2.53.9', true],
+  ['git version 2.39.5 (Apple Git-154)', true],
+  ['', true],
+  ['git version 2.54.0', false],
+  ['git version 2.56.1.windows.1', false],
+  ['git version 3.0.0', false],
+];
+for (const [version, told] of VERSIONS) {
+  test(`「${version}」なら${told ? '、止められないと 1 行で伝える' : '黙る'}`, () => {
+    inFolder(({ cwd }) => {
+      const env = { ...answering(version), CLAUDE_ENV_FILE: join(cwd, 'session.env') };
+      const { status, stdout } = runHook(HOOK, {}, env);
+      assert.equal(status, 0);
+      if (told) assert.match(stdout, /^この git .*止められない.*\n$/);
+      else assert.equal(stdout, '');
+    });
+  });
+}
+
+test('会話の始めに、プロジェクトの pre-push を動かさない', () => {
+  inBranch('work', (project) => {
+    project.write('.git/hooks/pre-push', '#!/bin/sh\ntouch ran\nexit 1\n');
+    spawnSync('chmod', ['+x', '.git/hooks/pre-push'], { cwd: project.cwd });
+    const env = { CLAUDE_ENV_FILE: join(project.cwd, 'session.env') };
+    assert.equal(runHook(HOOK, {}, env, PLUGIN, project.cwd).stdout, '');
+    assert.equal(existsSync(join(project.cwd, 'ran')), false);
   });
 });

@@ -54,17 +54,26 @@ export const ci = (cwd: string, plugin = PLUGIN) =>
   spawnSync(process.execPath, [join(plugin, 'check/check.ts')], { cwd }).status;
 
 type Handler = { command: string; args?: string[] };
-export function runHook(file: string, input: object, env: Record<string, string> = {}, plugin = PLUGIN) {
+export function placed(file: string, plugin = PLUGIN) {
   const handlers = Object.values(config.hooks).flatMap((groups) => groups.flatMap(({ hooks }) => hooks as Handler[]));
   const handler = handlers.find(({ args }) => args?.at(-1) === `\${CLAUDE_PLUGIN_ROOT}/${file}`);
   assert.equal(handler?.command, 'node', `hooks.json が ${file} を node で呼んでいない`);
-  const placed = (handler?.args ?? []).map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', plugin));
-  return spawnSync(process.execPath, placed, {
+  return (handler?.args ?? []).map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', plugin));
+}
+
+export const runHook = (
+  file: string,
+  input: object,
+  env: Record<string, string> = {},
+  plugin = PLUGIN,
+  cwd = process.cwd(),
+) =>
+  spawnSync(process.execPath, placed(file, plugin), {
+    cwd,
     input: JSON.stringify(input),
     encoding: 'utf8',
     env: { ...process.env, ...env },
   });
-}
 
 function said(hook_event_name: string, cwd: string, tool_input: Record<string, string>, plugin?: string) {
   const call = { hook_event_name, session_id: 'a', cwd, tool_input, duration_ms: 60_000 };

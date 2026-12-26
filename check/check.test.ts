@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { after, test } from 'node:test';
 import * as trial from './trial.ts';
 
@@ -171,27 +182,43 @@ function withCopy(look: (copy: string) => void) {
   });
 }
 
-const napi = (copy: string, file = '') => join(copy, 'node_modules/@ast-grep/napi', file);
-const CUTS: [string, (copy: string) => void][] = [
-  ['空のフォルダだけの', (copy) => rmSync(dirname(napi(copy)), { recursive: true })],
-  ['途中までしか入っていない', (copy) => rmSync(napi(copy, 'index.js'))],
-  ['書きかけの', (copy) => writeFileSync(napi(copy, 'index.js'), 'const a = {')],
-];
-for (const [name, cut] of CUTS) {
-  test(`部品が${name}写しは、使う時に自分で直る`, () => {
-    inProject(({ cwd, write }) => {
-      withCopy((copy) => {
-        write('a.ts', EXCUSE);
-        cut(copy);
-        const edit = { file_path: join(cwd, 'a.ts'), old_string: '1', new_string: '2' };
-        assert.equal(trial.asksBeforeWriting(edit, copy), true);
-        cut(copy);
-        assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }, copy), true);
-        assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), true);
-      });
+const callAfterWriting = (cwd: string, file_path: string) =>
+  JSON.stringify({ hook_event_name: 'PostToolUse', session_id: 'a', cwd, tool_input: { file_path } });
+
+test('部品がまだ無い時に 4 人が同時に書いても、全員の分を検査し、部品は壊れずに 1 つ残る', () => {
+  inProject(({ cwd, write }) => {
+    withCopy((copy) => {
+      rmSync(join(copy, 'node_modules'), { recursive: true });
+      write('a.ts', EXCUSE);
+      write('.git/call.json', callAfterWriting(cwd, join(cwd, 'a.ts')));
+      const node = [process.execPath, ...trial.placed('check/hook.ts', copy)].map((word) => `"${word}"`).join(' ');
+      const four = `for one in 1 2 3 4; do ${node} < .git/call.json > .git/said-$one & done; wait`;
+      const env = { ...process.env, CLAUDE_PLUGIN_DATA: join(cwd, '.git') };
+      spawnSync('bash', ['-c', four], { cwd, env });
+      for (const one of [1, 2, 3, 4]) assert.match(readFileSync(join(cwd, `.git/said-${one}`), 'utf8'), /赤にする見本/);
+      assert.deepEqual(
+        readdirSync(copy).filter((name) => name.startsWith('.')),
+        [],
+      );
+      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), true);
     });
   });
-}
+});
+
+test('部品が入らないと伝えた後でも、入るようになったら、同じ会話で検査する', () => {
+  inProject(({ cwd, write }) => {
+    withCopy((copy) => {
+      const lock = readFileSync(join(copy, 'package-lock.json'));
+      rmSync(join(copy, 'node_modules'), { recursive: true });
+      rmSync(join(copy, 'package-lock.json'));
+      write('a.ts', EXCUSE);
+      const written = { file_path: join(cwd, 'a.ts') };
+      assert.match(trial.saidAfterWriting(cwd, written, copy), /部品が入らない/);
+      writeFileSync(join(copy, 'package-lock.json'), lock);
+      assert.match(trial.saidAfterWriting(cwd, written, copy), /赤にする見本/);
+    });
+  });
+});
 
 const SPOILED: [string, RegExp, (copy: string) => void][] = [
   [

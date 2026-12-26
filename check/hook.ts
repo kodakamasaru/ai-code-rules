@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import manifest from '../package.json' with { type: 'json' };
-import { noticeFor } from './notice.ts';
+import { tellOnce } from './notice.ts';
 import { checkedProjectAround, git, NO_COMMIT, names } from './project.ts';
 
 type Replacing = { content?: undefined; old_string: string; new_string: string; replace_all?: boolean };
@@ -14,7 +14,7 @@ type Parts = typeof import('./look.ts');
 
 const LATE_START_MS = 10_000;
 const PLUGIN = dirname(import.meta.dirname);
-const INSTALL = 'npm ci --omit=dev --ignore-scripts --no-audit --no-fund --fetch-retries=0';
+const INSTALL = 'npm ci --omit=dev --ignore-scripts --no-audit --no-fund --fetch-retries=0 --fetch-timeout=10000';
 
 const [, script, firstCalledAt] = process.argv;
 const calledAt = Number(firstCalledAt ?? Date.now());
@@ -45,21 +45,40 @@ function lookAfter(
   return look(root, files).problems;
 }
 
-function installAndStartOver(input: string) {
-  spawnSync(INSTALL, { cwd: PLUGIN, shell: true, windowsHide: true });
+function placeParts() {
+  const making = mkdtempSync(join(PLUGIN, '.making-'));
+  try {
+    for (const list of ['package.json', 'package-lock.json']) copyFileSync(join(PLUGIN, list), join(making, list));
+    const { status } = spawnSync(INSTALL, { cwd: making, shell: true, windowsHide: true });
+    if (status === 0) renameSync(join(making, 'node_modules'), join(PLUGIN, 'node_modules'));
+  } finally {
+    rmSync(making, { recursive: true, force: true });
+  }
+}
+
+function startOverWithParts(input: string) {
+  try {
+    placeParts();
+  } catch {}
   return spawnSync(process.execPath, [script, String(calledAt)], { input, encoding: 'utf8' }).stdout;
 }
 
 async function answerTo(root: string, call: Call, input: string) {
-  const { isTold, tell } = noticeFor(call.session_id);
   const { node } = manifest.engines;
   if (process.versions.node.split('.')[0] !== node)
-    return tell(`Node ${node} が要る（今は ${process.version}）。node で ${node} が動くようにして、会話を開き直す`);
+    return tellOnce(
+      call.session_id,
+      `Node ${node} が要る（今は ${process.version}）。node で ${node} が動くようにして、会話を開き直す`,
+    );
 
   const parts = await import('./look.ts').catch(() => undefined);
   if (parts) return call.hook_event_name === 'PreToolUse' ? lookBefore(call, parts) : lookAfter(root, call, parts);
-  if (firstCalledAt || isTold()) return tell(`部品が入らない。${PLUGIN} で npm ci --ignore-scripts を動かして直す`);
-  process.stdout.write(installAndStartOver(input));
+  if (firstCalledAt)
+    return tellOnce(
+      call.session_id,
+      `部品が入らない。registry.npmjs.org につながるようにし、${join(PLUGIN, 'node_modules')} があれば消す`,
+    );
+  process.stdout.write(startOverWithParts(input));
 }
 
 const input = readFileSync(0, 'utf8');
