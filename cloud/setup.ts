@@ -27,7 +27,7 @@ tar -xJf /tmp/node.tar.xz -C /opt/node26 --strip-components=1
 rm /tmp/node.tar.xz
 /opt/node26/bin/node --version
 rm -rf '${NODE_HOME}/lib/node_modules/npm'
-cp -a --remove-destination /opt/node26/{bin,include,lib,share} '${NODE_HOME}'
+cp -a --no-preserve=ownership --remove-destination /opt/node26/{bin,include,lib,share} '${NODE_HOME}'
 rm -r /opt/node26`;
 
 const done = [NEW_NODE, NEW_GIT].map((steps) => spawnSync('bash', ['-euc', steps], { stdio: 'inherit' }).status === 0);
