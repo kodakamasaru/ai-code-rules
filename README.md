@@ -28,7 +28,7 @@ jobs:
 
 - Node は [package.json](package.json) の `engines` の版で動かす。22.6 より古いとフックが始まらず、npm と push のコマンドが止まる
 - 道具が作ったファイルは、`.gitattributes` に `<場所> linguist-generated` と書くと中身を見ない
-- 赤い時にマージを止めるには、`rules / ` で始まる検査を[必須にする](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging)
+- 赤い時にマージを止めるには、`rules / ` で始まる検査を[必須にする](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging)。必須にした時は、持ち主を[通り抜けられる人](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#granting-bypass-permissions-for-your-branch-or-tag-ruleset)に足す
 - 足した部品が赤い時に、緑にする印は無い。持ち主が出どころを見て、よければ赤のままマージする
 - 初めての部品の名前は、npm の公式の問い合わせ先に送る。リポジトリの中の package.json の `name` と同じ名前は送らない
 - クラウドでは `api.npmjs.org` を許した先に足す。無いと、似た名前でも断れず、持ち主に聞く
