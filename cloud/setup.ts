@@ -9,14 +9,16 @@ const NEW_GIT = `
 curl -fsSL 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GIT_KEY}' -o /etc/apt/keyrings/git-core.asc
 echo 'deb [signed-by=/etc/apt/keyrings/git-core.asc] ${GIT_FROM} noble main' > /etc/apt/sources.list.d/git-core.list
 apt-get update
-apt-get install -y git
+apt-get install -y git libatomic1
 git --version`;
 
 const NEW_NODE = `
 curl -fsSL https://nodejs.org/dist/${NODE}/node-${NODE}-linux-x64.tar.xz -o /tmp/node.tar.xz
 echo '${NODE_SHA256}  /tmp/node.tar.xz' | sha256sum -c
-tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --wildcards '*/bin/*' '*/lib/*'
+mkdir -p /opt/node26
+tar -xJf /tmp/node.tar.xz -C /opt/node26 --strip-components=1
 rm /tmp/node.tar.xz
-/usr/local/bin/node --version`;
+/opt/node26/bin/node --version
+ln -sf /opt/node26/bin/* /usr/local/bin/`;
 
 for (const steps of [NEW_GIT, NEW_NODE]) execFileSync('bash', ['-euc', steps], { stdio: 'inherit' });
