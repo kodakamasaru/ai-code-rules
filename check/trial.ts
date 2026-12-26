@@ -52,21 +52,26 @@ export const PLUGIN = dirname(import.meta.dirname);
 export const ci = (cwd: string, plugin = PLUGIN) =>
   spawnSync(process.execPath, [join(plugin, 'check/check.ts')], { cwd }).status;
 
-function runHook(event: 'PreToolUse' | 'PostToolUse', input: string, plugin = PLUGIN) {
-  const [{ command, args = [] }] = config.hooks[event][0].hooks as { command: string; args?: string[] }[];
-  assert.equal(command, 'node');
-  const placed = args.map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', plugin));
-  return spawnSync(process.execPath, placed, { input, encoding: 'utf8' });
+type Handler = { command: string; args?: string[] };
+export function runHook(file: string, input: object, env: Record<string, string> = {}, plugin = PLUGIN) {
+  const handlers = Object.values(config.hooks).flatMap((groups) => groups.flatMap(({ hooks }) => hooks as Handler[]));
+  const handler = handlers.find(({ args }) => args?.at(-1) === `\${CLAUDE_PLUGIN_ROOT}/${file}`);
+  assert.equal(handler?.command, 'node', `hooks.json が ${file} を node で呼んでいない`);
+  const placed = (handler?.args ?? []).map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', plugin));
+  return spawnSync(process.execPath, placed, {
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
 }
 
 export function afterWriting(cwd: string, tool_input: Record<string, string>, plugin?: string): Asked {
-  const input = JSON.stringify({ cwd, tool_input, duration_ms: 60_000 });
-  const { status, stdout } = runHook('PostToolUse', input, plugin);
+  const { status, stdout } = runHook('check/after-writing.ts', { cwd, tool_input, duration_ms: 60_000 }, {}, plugin);
   return status === 2 ? 'stopped' : status === 0 && stdout !== '';
 }
 
 export function asksBeforeWriting(tool_input: Record<string, string>, plugin?: string) {
-  const { status, stdout } = runHook('PreToolUse', JSON.stringify({ tool_input }), plugin);
+  const { status, stdout } = runHook('check/before-writing.ts', { tool_input }, {}, plugin);
   assert.equal(status, 0);
   return stdout !== '';
 }

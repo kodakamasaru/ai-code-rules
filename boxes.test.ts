@@ -3,7 +3,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { test } from 'node:test';
-import { git, names } from './check/look.ts';
+import { git, names } from './check/project.ts';
 import type { RuleFile } from './check/rules.ts';
 
 test('コードはフォルダの中にあり、同じフォルダに試験もある', () => {
@@ -32,13 +32,15 @@ const RULES = inRepo('rules/*').map((folder) => basename(folder));
 for (const name of RULES) {
   test(`決まり ${name} の本体と試験は、rules/${name} にある`, async () => {
     const files = inRepo(`rules/${name}/*`).map((file) => basename(file));
-    const bodies = files.filter((file) => ['rule.ts', 'action.yml'].includes(file));
-    assert.equal(bodies.length, 1, `本体（rule.ts か action.yml）が 1 つ要る`);
     assert.ok(files.includes(`${name}.test.ts`), `${name}.test.ts が要る`);
+    const bodies = files.filter((file) => ['rule.ts', 'action.yml', 'hook.ts'].includes(file));
+    assert.ok(bodies.length, '本体（rule.ts・action.yml・hook.ts のどれか）が要る');
 
-    if (bodies[0] === 'action.yml') {
+    if (bodies.includes('action.yml'))
       assert.ok(read('.github/workflows/rules.yml').includes(`/rules/${name}\n`), 'rules.yml が呼んでいない');
-    } else {
+    for (const file of files.filter((file) => /^(hook|session)\./.test(file)))
+      assert.ok(read('hooks/hooks.json').includes(`/rules/${name}/${file}`), `hooks.json が ${file} を呼んでいない`);
+    if (bodies.includes('rule.ts')) {
       const { written = [], edited = [] }: RuleFile = await import(`./rules/${name}/rule.ts`);
       assert.ok(written.length + edited.length, 'written も edited も無く、何も見ない');
     }
