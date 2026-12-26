@@ -27,7 +27,7 @@ jobs:
     container: ubuntu:24.04
     timeout-minutes: 15
     steps:
-      - run: apt-get update && apt-get install -y git curl ca-certificates xz-utils
+      - run: apt-get update && apt-get install -y git curl ca-certificates
       - run: git --version | grep -F 'git version 2.43.0'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +35,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - run: npm install -g semver@7.7.3
       - run: node cloud/setup.ts
       - run: node --version | grep -F v26.
+      - run: semver 1.2.3
+      - run: npm install -g which@5.0.0
+      - run: node-which node
+      - run: npm ls -g semver which
       - run: node --test rules/no-direct-push/no-direct-push.test.ts
