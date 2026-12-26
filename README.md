@@ -1,81 +1,33 @@
 # ai-code-rules
 
-AI が書くプロジェクトで共通に使う決まり。
+AI が書くプロジェクトで共通に使う決まり。Claude Code のプラグイン 1 つと、GitHub の検査 1 つでできている。公開しているのは、公開の iacview の CI から読むため。
 
-| 名前                  | する事                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `no-comments`         | コメントを赤にする。通るのは出典の URL だけ。JavaScript・TypeScript（JSX も）・CSS                                                                      |
-| `check-title`         | PR の題名を「種類: 中身」に縛り、種類と変えたファイルが合うかを見る。squash で題名が main の記録になるため                                              |
-| `ai-code-rules/biome` | 整形の設定（Biome）                                                                                                                                     |
-| Claude Code のフック  | コメントを消しただけの編集に、実装を直したかを問い返す（止めない）。担当を出す頼み文に「先に解いた人：URL」と「効いている決まり：」の行が無ければ止める |
+何を止めるかは、[rules/](rules/) のフォルダの名前と、[hooks.json](hooks/hooks.json) を見る。
 
-## 検査と整形を使う
+動かす Node は [package.json](package.json) の `engines` の版だけ。違う版では、書いた直後の検査が「動かなかった」と伝える。
 
-pnpm で入れる（npm 12 は git からの読み込みを初めから断る）。
+## 口座に 1 回だけ入れる
 
-```sh
-pnpm add -D "github:kodakamasaru/ai-code-rules#<コミットの番号>" @biomejs/biome
-pnpm exec no-comments --exclude test/fixtures
+[claude.ai のプラグイン](https://claude.ai/customize/plugins)で **Add > Add marketplace** に `kodakamasaru/ai-code-rules` と書き、出てきた ai-code-rules を足して、**Sync automatically** を入れる。[同じ口座でサインインした PC にもクラウドにも届く](https://code.claude.com/docs/en/plugins/loading#synced-plugins)。
+
+## プロジェクトに検査を入れる
+
+`.github/workflows/rules.yml` に置く。プロジェクトに写す物はこれだけで、あると、書いた直後の見直しも働き始める。
+
+```yaml
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  rules:
+    uses: kodakamasaru/ai-code-rules/.github/workflows/rules.yml@<コミットの番号>
 ```
 
-何も書かなければ全部を見る。見ない所だけを `--exclude` で書く。
+道具が作ったファイルは、`.gitattributes` に `<場所> linguist-generated` と書くと、中身は見ない。横に並んだ数には入る（[GitHub の印](https://docs.github.com/ja/repositories/working-with-files/managing-files/customizing-how-changed-files-appear-on-github)）。
 
-`no-comments` の終わり方は 3 つ：緑 0、赤 1、動かなかった 2。見るファイルが無い時や、コードとして読めない時は、緑にせず 2 を返す。
+PR には `rules / ` で始まる名前で出る。赤い時にマージを止めるには、[出た名前を全部必須にする](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging)。
 
-題名は CI で見る。
-
-```sh
-git diff --name-only --no-renames -z "$BASE"...HEAD | PR_TITLE="$TITLE" pnpm exec check-title
-```
-
-整形は、プロジェクトの `biome.json` に書く。
-
-```json
-{ "extends": ["ai-code-rules/biome"] }
-```
-
-## フックを使う
-
-部品として入れた物を、プロジェクトの `.claude/settings.json` から呼ぶ。利用者ごとの設定（`~/.claude`）は、その PC でしか動かない。
-
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          { "type": "command", "command": "[ \"$CLAUDE_CODE_REMOTE\" != true ] || pnpm install --frozen-lockfile" }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|MultiEdit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/comments/only-comments-removed.mjs"]
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/node_modules/ai-code-rules/asking/looked-before-asking.mjs"]
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-次の時は、何も言わずに動かない。
-
-- `node_modules` が無い（新しい worktree も）。クラウドでは、上の `SessionStart` が始まるたびに入れる
-- [クラウド](https://code.claude.com/docs/en/cloud-environments.md)で、リポジトリを 2 つ以上使うセッション、プロジェクトのスレッド、Claude Tag のセッション
+検査の終わり方：0 は問題なし、1 は決まりに反した所がある、2 は検査が動かなかった。

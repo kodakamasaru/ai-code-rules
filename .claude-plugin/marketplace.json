@@ -1,6 +1,13 @@
 {
   "name": "ai-code-rules",
   "description": "AI が書くプロジェクトで共通に使う決まり",
-  "owner": { "name": "kodakamasaru" },
-  "plugins": [{ "name": "ai-code-rules", "source": "./" }]
+  "owner": {
+    "name": "kodakamasaru"
+  },
+  "plugins": [
+    {
+      "name": "ai-code-rules",
+      "source": "./"
+    }
+  ]
 }
