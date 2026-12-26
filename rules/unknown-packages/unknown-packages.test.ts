@@ -13,6 +13,8 @@ const WEEKLY = {
   '@ast-grep/cli': 3_700_000,
   'rare-one': 120,
   'rare-two': 95,
+  '@rare/create-config': 9,
+  '@rare/create': 9,
 };
 
 function fakeNpm(weekly: Record<string, number>, state: string) {
@@ -57,6 +59,7 @@ function inNpmProject(look: (project: Project) => void) {
     project.write('.gitignore', 'node_modules');
     project.write('package.json', JSON.stringify({ dependencies: { 'rare-one': '1' } }));
     project.write('app/package.json', '{}');
+    project.write('inside/package.json', JSON.stringify({ name: '@ours/inside' }));
     project.write('node_modules/.bin/here', '');
     project.write('app/node_modules/.bin/in-app', '');
     project.commit();
@@ -88,7 +91,13 @@ const CASES: [command: string, decision: 'pass' | 'ask' | 'deny'][] = [
   ['CI=1 npm create chalkk', 'deny'],
   ['npm install a@npm:chalkk@1', 'deny'],
   ['npm install not-in-npm', 'deny'],
+  ['cd "C:/a/b" && npm install chalkk && echo "---"', 'deny'],
+  ['cd "C:/a/b" && npx --yes chalkk --version | grep "x"', 'deny'],
+  ['echo "a\\"" && npm install chalkk && echo "b"', 'deny'],
+  ["# don't\nnpm install chalkk\necho 'b'", 'deny'],
   ['npx --yes rare-one', 'ask'],
+  ['npm create @rare/config@latest', 'ask'],
+  ['npm init @rare', 'ask'],
   ['npm install chalk', 'pass'],
   ['npm install @ast-grep/cli > log.txt 2>&1', 'pass'],
   ['npx --yes chalk', 'pass'],
@@ -99,7 +108,9 @@ const CASES: [command: string, decision: 'pass' | 'ask' | 'deny'][] = [
   ['npm install ./far', 'pass'],
   ['npm run x chalkk', 'pass'],
   ['pnpm exec chalkk', 'pass'],
+  ['npm install @ours/inside', 'pass'],
   ['git commit -m "npm install chalkk"', 'pass'],
+  ['git add "a.ts" && git commit -m "x; npm install chalkk"', 'pass'],
 ];
 for (const [command, decision] of CASES) {
   test(`「${command}」は ${decision}`, () => {
@@ -148,6 +159,15 @@ test('package.json に書いてから名前なしで入れても止まる', () =
   });
 });
 
+test('壊れた package.json があっても、名前なしの npm install は動き、ほかの名前は見る', () => {
+  inNpmProject(({ cwd, write }) => {
+    write('broken/package.json', '{');
+    assert.equal(answerTo(cwd, 'npm install').decision, 'pass');
+    write('app/package.json', `\uFEFF${JSON.stringify({ dependencies: { chalkk: '1' } })}`);
+    assert.match(answerTo(cwd, 'npm install').reason, /chalkk/);
+  });
+});
+
 const action = readFileSync(join(import.meta.dirname, 'action.yml'), 'utf8');
 const command = action.match(/run: (.+)/)?.[1];
 
@@ -167,6 +187,7 @@ function onPullRequest(added: Record<string, string>, state: string) {
 const PULLS: [name: string, state: string, status: number, facts?: RegExp][] = [
   ['chalk', 'up', 0],
   ['rare-one', 'up', 0],
+  ['@ours/inside', 'up', 0],
   ['rare-two', 'up', 1, /出どころ：.*rare-two\.git\n.*週 95 回\n.*：無い/],
   ['chalkk', 'up', 1, /出どころ：.*chalkk\.git\n.*週 4 回\n.*：chalk（週 600,000,000 回）/],
   ['ast-grep', 'up', 1, /週 8,220 回\n.*：@ast-grep\/cli/],

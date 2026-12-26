@@ -1,10 +1,10 @@
-import { namesAdded } from './names.ts';
+import { namesAdded, withoutOwn } from './names.ts';
 import { lookUp } from './npm.ts';
 
 const asOneMessage = (text: string) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A'); // https://github.com/actions/toolkit/blob/main/packages/core/src/command.ts
 
 try {
-  const added = [...new Set(namesAdded(process.cwd(), 'HEAD^1'))];
+  const added = withoutOwn(process.cwd(), [...new Set(namesAdded(process.cwd(), 'HEAD^1'))]);
   const doubtful = (await Promise.all(added.map(lookUp))).filter(({ verdict }) => verdict !== 'known');
   const facts = doubtful.map((seen) => seen.facts).join('\n\n');
   if (doubtful.length)
