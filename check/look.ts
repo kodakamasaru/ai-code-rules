@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { Lang, parse, type Rule } from '@ast-grep/napi';
+import { git, names } from './project.ts';
 import { EDITED, WRITTEN, type Written } from './rules.ts';
 
 const LANGUAGES: Record<string, string[]> = {
@@ -12,9 +13,6 @@ const LANGUAGES: Record<string, string[]> = {
   [Lang.Css]: ['.css'],
 };
 
-export const git = (folder: string, ...args: string[]) =>
-  execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', stdio: 'pipe', maxBuffer: 2 ** 30 });
-export const names = (output: string) => output.split('\0').filter(Boolean);
 export const rootOf = (folder: string) => git(folder, 'rev-parse', '--show-toplevel').trimEnd();
 export const filesIn = (folder: string, ...which: string[]) => [
   ...new Set(names(git(folder, 'ls-files', '-coz', '--full-name', ...which))),

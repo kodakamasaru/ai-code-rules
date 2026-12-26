@@ -31,3 +31,11 @@ jobs:
 PR には `rules / ` で始まる名前で出る。赤い時にマージを止めるには、[出た名前を全部必須にする](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging)。
 
 検査の終わり方：0 は問題なし、1 は決まりに反した所がある、2 は検査が動かなかった。
+
+## 止め切れない所
+
+どちらも、うっかりを止める物で、わざと避ける道は残る。
+
+- main への直接 push：git 2.54 以上は、[git が送り先を渡してくる所](https://git-scm.com/docs/git-hook)で止めるので、台本の中の push も止まる。それより古い git は、コマンドに書いてある `main` と今の枝だけを見る。どちらでも、`gh api`・GitHub の MCP・画面からの書き込みは止まらない。古い git では、変数や台本に入れた名前、`--all`、`cd` した先の枝が、新しい git でも git の検査を飛ばす印を変数や台本に入れた時が抜ける。確実に止めるのは [GitHub のルールセット](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)。
+- 初めての名前の部品：見るのは npm・pnpm・npx・pnpx と、package.json に足した名前。yarn・bun・pip、台本や変数の中、git や URL から入れる物、部品が連れてくる部品は見ない。使われている数は、わざと増やせる。
+- 使われている数と似た名前を引く `api.npmjs.org` は、クラウドの [元から許された先](https://code.claude.com/docs/en/cloud-environments#default-allowed-domains) に無い。足さないと、あまり使われていない名前の「似た名前」が「確かめられなかった」になる。

@@ -2,12 +2,11 @@ import { execSync, spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import manifest from '../package.json' with { type: 'json' };
-import { checkedProjectAround } from './project.ts';
+import { checkedProjectAround, git, NO_COMMIT, names } from './project.ts';
 
 type Call = { cwd: string; tool_input: { file_path?: string }; duration_ms?: number };
 
 const LATE_START_MS = 10_000;
-const NO_COMMIT = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const INSTALL = 'npm ci --omit=dev --ignore-scripts --no-audit --no-fund --fetch-retries=0';
 
 const [, script, firstCalledAt] = process.argv;
@@ -16,7 +15,7 @@ const calledAt = Number(firstCalledAt ?? Date.now());
 function problemsIn(
   root: string,
   { tool_input: { file_path: path }, duration_ms: took = 0 }: Call,
-  { filesIn, git, names, look }: typeof import('./look.ts'),
+  { filesIn, look }: typeof import('./look.ts'),
 ) {
   if (path) return look(root, filesIn(dirname(path), '--', `:(literal)${basename(path)}`)).problems;
 

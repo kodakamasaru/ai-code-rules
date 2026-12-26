@@ -59,6 +59,19 @@ function runHook(event: 'PreToolUse' | 'PostToolUse', input: string, plugin = PL
   return spawnSync(process.execPath, placed, { input, encoding: 'utf8' });
 }
 
+type Handler = { command: string; args?: string[] };
+export function runRule(file: string, input: object, env: Record<string, string> = {}) {
+  const handlers = Object.values(config.hooks).flatMap((groups) => groups.flatMap(({ hooks }) => hooks as Handler[]));
+  const args = handlers.map(({ args = [] }) => args).find((args) => args.at(-1)?.endsWith(`/rules/${file}`));
+  assert.ok(args, `hooks.json が ${file} を呼んでいない`);
+  const placed = args.map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', PLUGIN));
+  return spawnSync(process.execPath, placed, {
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+}
+
 export function afterWriting(cwd: string, tool_input: Record<string, string>, plugin?: string): Asked {
   const input = JSON.stringify({ cwd, tool_input, duration_ms: 60_000 });
   const { status, stdout } = runHook('PostToolUse', input, plugin);
