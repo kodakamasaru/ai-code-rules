@@ -1,13 +1,14 @@
 import { globSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Rule, SgNode } from '@ast-grep/napi';
+import type { Node } from 'web-tree-sitter';
 
 type LinesIn = (text: string) => number[];
-type InFile = { files?: RegExp; find?: Rule | LinesIn; folder?: undefined };
+type Nodes = { kind: string; except?: RegExp };
+type InFile = { files?: RegExp; find?: Nodes | LinesIn; folder?: undefined };
 type InFolder = { folder: (names: string[]) => boolean; find?: undefined };
 export type Written = { severity: 'error' | 'warning'; message: string } & (InFile | InFolder);
-export type Edited = { find: (before: SgNode, after: SgNode) => boolean; message: string };
+export type Edited = { find: (before: Node, after: Node) => boolean; message: string };
 export type RuleFile = { written?: Written[]; edited?: Edited[] };
 
 const files = globSync('rules/*/rule.ts', { cwd: join(import.meta.dirname, '..') }).sort();

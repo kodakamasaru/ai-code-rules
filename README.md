@@ -26,7 +26,7 @@ jobs:
 
 **GitHub の設定**：赤い時にマージを止めるには、`rules / ` で始まる検査を[必須にする](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-status-checks-to-pass-before-merging)。必須にした時は、Repository admin を[通り抜けられる人](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository#granting-bypass-permissions-for-your-branch-or-tag-ruleset)に「For pull requests only」で足す。
 
-**クラウドの環境の設定**：つないでよい先に `api.npmjs.org` を足す。
+**クラウドの環境の設定**：[設定の画面](https://code.claude.com/docs/en/cloud-environments#configure-your-environment)で、Allowed domains に `api.npmjs.org` を足し、Setup script に貼る：`curl -fsSLo /tmp/setup.ts https://raw.githubusercontent.com/kodakamasaru/ai-code-rules/main/cloud/setup.ts && node /tmp/setup.ts || true`
 
 ## 詳しくは
 

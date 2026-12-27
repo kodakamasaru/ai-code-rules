@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import config from '../hooks/hooks.json' with { type: 'json' };
+import { projectAround } from './project.ts';
 
 type Write = (file: string, text: string | Buffer) => void;
 export type Project = { cwd: string; write: Write; git: (...args: string[]) => void; commit: (date?: Date) => void };
@@ -53,28 +54,47 @@ export const ci = (cwd: string, plugin = PLUGIN) =>
   spawnSync(process.execPath, [join(plugin, 'check/check.ts')], { cwd }).status;
 
 type Handler = { command: string; args?: string[] };
-export function runHook(file: string, input: object, env: Record<string, string> = {}, plugin = PLUGIN) {
+export function placed(file: string, plugin = PLUGIN) {
   const handlers = Object.values(config.hooks).flatMap((groups) => groups.flatMap(({ hooks }) => hooks as Handler[]));
   const handler = handlers.find(({ args }) => args?.at(-1) === `\${CLAUDE_PLUGIN_ROOT}/${file}`);
   assert.equal(handler?.command, 'node', `hooks.json が ${file} を node で呼んでいない`);
-  const placed = (handler?.args ?? []).map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', plugin));
-  return spawnSync(process.execPath, placed, {
+  return (handler?.args ?? []).map((arg) => arg.replace('${CLAUDE_PLUGIN_ROOT}', plugin));
+}
+
+export const runHook = (
+  file: string,
+  input: object,
+  env: Record<string, string> = {},
+  plugin = PLUGIN,
+  cwd = process.cwd(),
+) =>
+  spawnSync(process.execPath, placed(file, plugin), {
+    cwd,
     input: JSON.stringify(input),
     encoding: 'utf8',
     env: { ...process.env, ...env },
   });
+
+function said(hook_event_name: string, cwd: string, tool_input: Record<string, string>, plugin?: string) {
+  const call = { hook_event_name, session_id: 'a', cwd, tool_input, duration_ms: 60_000 };
+  const data = { CLAUDE_PLUGIN_DATA: join(projectAround(cwd) ?? cwd, '.git') };
+  const { status, stdout, stderr } = runHook('check/hook.ts', call, data, plugin);
+  assert.equal(status, 0, stderr);
+  return stdout ? String(JSON.parse(stdout).hookSpecificOutput.additionalContext) : '';
 }
+
+export const saidAfterWriting = (cwd: string, tool_input: Record<string, string>, plugin?: string) =>
+  said('PostToolUse', cwd, tool_input, plugin);
+export const saidBeforeWriting = (tool_input: Record<string, string>, plugin?: string) =>
+  said('PreToolUse', dirname(tool_input.file_path), tool_input, plugin);
 
 export function afterWriting(cwd: string, tool_input: Record<string, string>, plugin?: string): Asked {
-  const { status, stdout } = runHook('check/after-writing.ts', { cwd, tool_input, duration_ms: 60_000 }, {}, plugin);
-  return status === 2 ? 'stopped' : status === 0 && stdout !== '';
+  const answer = saidAfterWriting(cwd, tool_input, plugin);
+  return answer.includes('検査が動かなかった') ? 'stopped' : answer !== '';
 }
 
-export function asksBeforeWriting(tool_input: Record<string, string>, plugin?: string) {
-  const { status, stdout } = runHook('check/before-writing.ts', { tool_input }, {}, plugin);
-  assert.equal(status, 0);
-  return stdout !== '';
-}
+export const asksBeforeWriting = (tool_input: Record<string, string>, plugin?: string) =>
+  saidBeforeWriting(tool_input, plugin) !== '';
 
 export function tryCases(cases: Case[], plugin?: string) {
   for (const { file, text, ci: result, asked } of cases) {

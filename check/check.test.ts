@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { after, test } from 'node:test';
 import * as trial from './trial.ts';
 
@@ -12,11 +12,10 @@ const SAMPLE = `export const written = [
   { severity: 'warning', files: /(AGENTS|README)\\.md$/, message: '見直させる見本' },
   { severity: 'error', folder: (names) => names.includes('one') && names.includes('two'), message: 'フォルダの見本' },
 ];
-export const edited = [{ find: (before, after) => before.text() !== after.text(), message: '問い返す見本' }];`;
+export const edited = [{ find: (before, after) => before.text !== after.text, message: '問い返す見本' }];`;
 
 function copyWithSampleRule(copy: string) {
-  for (const part of ['check', 'package.json', 'package-lock.json', 'node_modules/@ast-grep'])
-    cpSync(join(PLUGIN, part), join(copy, part), { recursive: true });
+  for (const part of ['check', 'package.json']) cpSync(join(PLUGIN, part), join(copy, part), { recursive: true });
   mkdirSync(join(copy, 'rules/sample'), { recursive: true });
   writeFileSync(join(copy, 'rules/sample/rule.ts'), SAMPLE);
 }
@@ -171,43 +170,31 @@ function withCopy(look: (copy: string) => void) {
   });
 }
 
-const napi = (copy: string, file = '') => join(copy, 'node_modules/@ast-grep/napi', file);
-const CUTS: [string, (copy: string) => void][] = [
-  ['空のフォルダだけの', (copy) => rmSync(dirname(napi(copy)), { recursive: true })],
-  ['途中までしか入っていない', (copy) => rmSync(napi(copy, 'index.js'))],
-  ['書きかけの', (copy) => writeFileSync(napi(copy, 'index.js'), 'const a = {')],
-];
-for (const [name, cut] of CUTS) {
-  test(`部品が${name}写しは、使う時に自分で直る`, () => {
-    inProject(({ cwd, write }) => {
-      withCopy((copy) => {
-        cut(copy);
-        write('a.ts', EXCUSE);
-        assert.equal(afterWriting(cwd, { command: 'シェルで書いた' }, copy), true);
-        assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), true);
-      });
-    });
-  });
-}
-
-test('決めた版でない Node では、黙らずに「動かなかった」と伝える', () => {
+test('届いたファイルが欠けていれば、黙らずに「動かなかった」と伝え、戻れば検査する', () => {
   inProject(({ cwd, write }) => {
     withCopy((copy) => {
-      writeFileSync(join(copy, 'package.json'), JSON.stringify({ type: 'module', engines: { node: '1' } }));
       write('a.ts', EXCUSE);
-      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), 'stopped');
+      const grammar = join(copy, 'check/parsers/tree-sitter-typescript.wasm');
+      const asked = () => afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy);
+      renameSync(grammar, `${grammar}.gone`);
+      assert.deepEqual([asked(), asked()], ['stopped', 'stopped']);
+      renameSync(`${grammar}.gone`, grammar);
+      assert.equal(asked(), true);
     });
   });
 });
 
-test('検査を入れていないプロジェクトでは、部品が無くても入れに行かない', () => {
-  inFolder(({ cwd, write, git }) => {
-    git('init', '--quiet');
-    write('a.ts', EXCUSE);
+test('決めた版でない Node では、直し方を 1 回だけ、1 行で伝える', () => {
+  inProject(({ cwd, write }) => {
     withCopy((copy) => {
-      rmSync(join(copy, 'node_modules'), { recursive: true });
-      assert.equal(afterWriting(cwd, { file_path: join(cwd, 'a.ts') }, copy), false);
-      assert.equal(existsSync(join(copy, 'node_modules')), false);
+      writeFileSync(join(copy, 'package.json'), JSON.stringify({ type: 'module', engines: { node: '1' } }));
+      write('a.ts', EXCUSE);
+      const file_path = join(cwd, 'a.ts');
+      const said = trial.saidBeforeWriting({ file_path, old_string: '1', new_string: '2' }, copy);
+      assert.match(said, /Node 1 が要る/);
+      assert.doesNotMatch(said, /\n|Error/);
+      assert.equal(trial.saidAfterWriting(cwd, { file_path }, copy), '');
+      assert.equal(trial.saidAfterWriting(cwd, { command: 'シェルで書いた' }, copy), '');
     });
   });
 });

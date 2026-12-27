@@ -1,1 +1,2 @@
 * text=auto eol=lf
+check/parsers/*.js -text linguist-generated

@@ -9,12 +9,13 @@
     "check": "biome ci . && tsc && node check/check.ts",
     "test": "node --test"
   },
-  "dependencies": {
-    "@ast-grep/napi": "0.51.4"
-  },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "26.6.12",
-    "typescript": "6.0.3"
+    "tree-sitter-css": "0.25.0",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "typescript": "6.0.3",
+    "web-tree-sitter": "0.27.3"
   }
 }

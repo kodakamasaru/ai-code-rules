@@ -1,25 +1,15 @@
 import { isUtf8 } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, extname, join } from 'node:path';
-import { Lang, parse } from '@ast-grep/napi';
+import { basename, dirname, join } from 'node:path';
+import { isCode, parse } from './parsers/parse.ts';
 import { git, names } from './project.ts';
 import { EDITED, WRITTEN, type Written } from './rules.ts';
-
-const LANGUAGES: Record<string, string[]> = {
-  [Lang.JavaScript]: ['.js', '.cjs', '.mjs', '.jsx'],
-  [Lang.TypeScript]: ['.ts', '.cts', '.mts'],
-  [Lang.Tsx]: ['.tsx'],
-  [Lang.Css]: ['.css'],
-};
 
 export const rootOf = (folder: string) => git(folder, 'rev-parse', '--show-toplevel').trimEnd();
 export const filesIn = (folder: string, ...which: string[]) => [
   ...new Set(names(git(folder, 'ls-files', '-coz', '--full-name', ...which))),
 ];
-
-const languageOf = (file: string) =>
-  Object.keys(LANGUAGES).find((name) => LANGUAGES[name].includes(extname(file).toLowerCase()));
 
 function textOf(root: string, file: string) {
   const bytes = readFileSync(join(root, file));
@@ -27,16 +17,9 @@ function textOf(root: string, file: string) {
   return bytes.toString();
 }
 
-function sourceOf(root: string, file: string) {
-  const language = languageOf(file);
-  if (!language) throw new Error(`${file} を読む道具が無い`);
-  return parse(language, textOf(root, file)).root();
-}
-
 export function lookAtEdit(file: string, ...texts: [before: string, after: string]) {
-  const language = languageOf(file);
-  if (!language) return '';
-  const [before, after] = texts.map((text) => parse(language, text).root());
+  if (!isCode(file)) return '';
+  const [before, after] = texts.map((text) => parse(file, text));
   return EDITED.filter(({ find }) => find(before, after))
     .map(({ message }) => message)
     .join('\n\n');
@@ -52,17 +35,18 @@ function generatedAmong(root: string, files: string[]) {
   return new Set(parts.filter((_, at) => at % 3 === 0 && parts[at + 2] === 'set'));
 }
 
-const appliesTo = (rule: Written, file: string) =>
-  !rule.folder && (rule.files ? rule.files.test(file) : languageOf(file) !== undefined);
+const appliesTo = (rule: Written, file: string) => !rule.folder && (rule.files ? rule.files.test(file) : isCode(file));
 
 function placesIn(root: string, file: string, find: Written['find']) {
   if (!find) return [file];
+  const text = textOf(root, file);
   const lines =
     typeof find === 'function'
-      ? find(textOf(root, file))
-      : sourceOf(root, file)
-          .findAll({ rule: find })
-          .map((node) => node.range().start.line + 1);
+      ? find(text)
+      : parse(file, text)
+          .descendantsOfType(find.kind)
+          .filter((node) => !find.except?.test(node.text))
+          .map((node) => node.startPosition.row + 1);
   return lines.map((line) => `${file}:${line}`);
 }
 
@@ -75,7 +59,7 @@ function foldersAround(root: string, files: string[]) {
 }
 
 export function look(root: string, files: string[], rules = WRITTEN) {
-  const generatedCode = generatedAmong(root, files.filter(languageOf));
+  const generatedCode = generatedAmong(root, files.filter(isCode));
   const seen = files.filter((file) => !generatedCode.has(file) && rules.some((rule) => appliesTo(rule, file)));
   const folders = foldersAround(root, files);
   const placesOf = (rule: Written) =>
